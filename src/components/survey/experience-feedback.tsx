@@ -12,8 +12,7 @@ export function ExperienceFeedback({ value, onChange }: {
   }
 
   return <section>
-    <SectionHeading number="03" title="Your experience across the conference" detail="Tell us about the areas you used at CEC 2026, including the exhibition. These questions are optional."/>
-    <p className="mb-2 text-sm leading-6 text-[#68756e]">Rate from 1 (poor) to 5 (excellent), or choose “Did not experience”. Use the comments to tell us what went wrong and how we can improve.</p>
+    <SectionHeading number="03" title="Your experience across the conference" detail=""/>
     <div className="divide-y divide-[#eef0ec]">{experienceAreas.map((area) => {
       const item = value[area] ?? { rating: null, comment: "" };
       return <div key={area} className="py-5">
