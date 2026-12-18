@@ -1,0 +1,73 @@
+import "server-only";
+import { personalize, type Channel } from "./shared";
+import { siteUrl } from "./server";
+
+export type SendItem = { id: string; channel: Channel; destination: string; full_name: string; zone: string };
+export type CampaignContent = { subject: string; body: string; whatsapp_template_id: string; whatsapp_variables: Record<string, string> };
+export class SendFailure extends Error {
+  constructor(message: string, public disposition: "failed" | "pending" | "review") { super(message); }
+}
+function escapeHtml(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+function termiiUrl(path: string) {
+  const base = new URL(process.env.TERMII_BASE_URL!);
+  if (base.protocol !== "https:" || !base.hostname.endsWith(".termii.com")) throw new SendFailure("Set the HTTPS Termii base URL from your dashboard.", "failed");
+  return new URL(path, base.origin).href;
+}
+export async function sendMessage(item: SendItem, campaign: CampaignContent, token: string) {
+  const unsubscribe = `${siteUrl()}/messages/unsubscribe?token=${token}`;
+  const body = personalize(campaign.body, item);
+  let url: string;
+  let headers: Record<string, string> = { "Content-Type": "application/json", accept: "application/json" };
+  let payload: object;
+  if (item.channel === "email") {
+    url = "https://api.brevo.com/v3/smtp/email";
+    headers = { ...headers, "api-key": process.env.BREVO_API_KEY! };
+    payload = {
+      sender: { name: process.env.EMAIL_FROM_NAME || "ACPN Lagos", email: process.env.EMAIL_FROM },
+      to: [{ email: item.destination, name: item.full_name }],
+      subject: personalize(campaign.subject, item),
+      htmlContent: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(body).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(unsubscribe)}">Unsubscribe from ACPN conference publicity</a></p></div>`,
+      textContent: `${body}\n\nUnsubscribe: ${unsubscribe}`,
+      headers: { idempotencyKey: item.id, "X-Mailin-custom": item.id },
+      tags: ["acpn-conference-publicity"],
+    };
+  } else if (item.channel === "sms") {
+    url = termiiUrl("/api/sms/send");
+    const sms = `${body}\nStop: ${unsubscribe}`;
+    if (sms.length > 1600) throw new SendFailure("SMS exceeds 1,600 characters including its unsubscribe link.", "failed");
+    payload = { api_key: process.env.TERMII_API_KEY, to: item.destination, from: process.env.TERMII_SENDER_ID, sms, type: "plain", channel: "generic" };
+  } else {
+    url = termiiUrl("/api/send/template");
+    payload = {
+      api_key: process.env.TERMII_API_KEY, phone_number: item.destination,
+      device_id: process.env.TERMII_WHATSAPP_DEVICE_ID, template_id: campaign.whatsapp_template_id,
+      data: Object.fromEntries(Object.entries(campaign.whatsapp_variables).map(([key, value]) => [key, personalize(value, item).replaceAll("{unsubscribe_url}", unsubscribe)])),
+    };
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(12000), redirect: "error" });
+  } catch { throw new SendFailure("Provider response uncertain. Check provider logs before resending.", "review"); }
+  if (response.status === 429) throw new SendFailure("Provider rate limit; retrying later.", "pending");
+  if (response.status >= 500) throw new SendFailure("Provider response uncertain. Check provider logs before resending.", "review");
+  if (!response.ok) throw new SendFailure(`Provider rejected the request (HTTP ${response.status}). Check sender approval, account credits and credentials.`, "failed");
+  const data = await response.json().catch(() => null);
+  if (item.channel !== "email" && data?.code !== "ok") throw new SendFailure("Termii did not accept the message. Check the account dashboard.", "failed");
+  const id = item.channel === "email" ? data?.messageId : data?.message_id_str || data?.message_id;
+  if (!id) throw new SendFailure("Provider response has no tracking ID. Check provider logs before resending.", "review");
+  return String(id);
+}
+
+export async function termiiDelivery(id: string): Promise<"delivered" | "failed" | null> {
+  const url = new URL(termiiUrl("/api/sms/inbox"));
+  url.searchParams.set("api_key", process.env.TERMII_API_KEY!);
+  url.searchParams.set("message_id", id);
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000), cache: "no-store", redirect: "error" });
+  if (!response.ok) return null;
+  const reports = await response.json();
+  const report = Array.isArray(reports) ? reports.find(row => String(row.message_id) === id) : null;
+  const status = String(report?.status ?? "").toLowerCase();
+  return status === "delivered" ? "delivered" : ["failed", "rejected", "undelivered", "expired"].includes(status) ? "failed" : null;
+}

@@ -6,23 +6,26 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:messaging": "node --test tests/messaging.test.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1",
     "@supabase/ssr": "^0.6.1",
+    "@supabase/supabase-js": "^2.49.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.468.0",
     "next": "^16.5.2",
     "openai": "^7.77.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "read-excel-file": "^9.3.29",
     "recharts": "^3.0.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^2.6.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.13.4",
     "@types/react": "^19.0.8",
