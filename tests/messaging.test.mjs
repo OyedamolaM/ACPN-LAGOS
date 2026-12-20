@@ -17,7 +17,7 @@ async function emailDatabase(t) {
     grant usage on schema public,auth to anon,authenticated,service_role;
     set test.admin='true';
   `);
-  for (const migration of ["20270207000000_member_campaigns.sql", "20270208000000_email_sending_controls.sql"]) {
+  for (const migration of ["20270207000000_member_campaigns.sql", "20270208000000_email_sending_controls.sql", "20270209000000_email_batch_checkpoints.sql", "20270211000000_meta_whatsapp_campaigns.sql", "20270212000000_meta_inbound_webhook.sql"]) {
     await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
   }
   return db;
@@ -141,8 +141,8 @@ test("campaign validation requires channel-specific fields and WhatsApp opt-out 
   assert.equal(campaignSchema.safeParse(base).success, true);
   assert.equal(campaignSchema.safeParse({ ...base, subject: "" }).success, false);
   assert.equal(campaignSchema.safeParse({ ...base, channels: [] }).success, false);
-  assert.equal(campaignSchema.safeParse({ ...base, channels: ["whatsapp"], whatsapp_template_id: "approved" }).success, false);
-  assert.equal(campaignSchema.safeParse({ ...base, channels: ["whatsapp"], whatsapp_template_id: "approved", whatsapp_variables: { "1": "{name}", "2": "{unsubscribe_url}" } }).success, true);
+  assert.equal(campaignSchema.safeParse({ ...base, channels: ["whatsapp"], whatsapp_template_name: "approved" }).success, false);
+  assert.equal(campaignSchema.safeParse({ ...base, channels: ["whatsapp"], whatsapp_template_name: "cec_announcement", whatsapp_template_language: "en_US", whatsapp_variables: { "1": "{name}", "2": "{unsubscribe_url}" } }).success, true);
   assert.equal(personalize("Dear {name}, {zone}", { full_name: "Ada", zone: "Ikeja" }), "Dear Ada, Ikeja");
 });
 

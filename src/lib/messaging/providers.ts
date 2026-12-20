@@ -3,7 +3,7 @@ import { personalize, type Channel } from "./shared";
 import { siteUrl } from "./server";
 
 export type SendItem = { id: string; channel: Channel; destination: string; full_name: string; zone: string };
-export type CampaignContent = { subject: string; body: string; whatsapp_template_id: string; whatsapp_variables: Record<string, string> };
+export type CampaignContent = { subject: string; body: string; whatsapp_template_name: string; whatsapp_template_language: string; whatsapp_variables: Record<string, string> };
 export class SendFailure extends Error {
   constructor(message: string, public disposition: "failed" | "pending" | "review") { super(message); }
 }
@@ -39,11 +39,18 @@ export async function sendMessage(item: SendItem, campaign: CampaignContent, tok
     if (sms.length > 1600) throw new SendFailure("SMS exceeds 1,600 characters including its unsubscribe link.", "failed");
     payload = { api_key: process.env.TERMII_API_KEY, to: item.destination, from: process.env.TERMII_SENDER_ID, sms, type: "plain", channel: "generic" };
   } else {
-    url = termiiUrl("/api/send/template");
+    const graphVersion = process.env.META_WHATSAPP_GRAPH_VERSION || "v24.0";
+    if (!/^v\d+\.\d+$/.test(graphVersion)) throw new SendFailure("Set a valid Meta Graph API version, such as v24.0.", "failed");
+    url = `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(process.env.META_WHATSAPP_PHONE_NUMBER_ID!)}/messages`;
+    headers = { ...headers, Authorization: `Bearer ${process.env.META_WHATSAPP_ACCESS_TOKEN!}` };
+    const variables = Object.entries(campaign.whatsapp_variables).map(([key, value]) => [key, personalize(value, item).replaceAll("{unsubscribe_url}", unsubscribe)] as const);
     payload = {
-      api_key: process.env.TERMII_API_KEY, phone_number: item.destination,
-      device_id: process.env.TERMII_WHATSAPP_DEVICE_ID, template_id: campaign.whatsapp_template_id,
-      data: Object.fromEntries(Object.entries(campaign.whatsapp_variables).map(([key, value]) => [key, personalize(value, item).replaceAll("{unsubscribe_url}", unsubscribe)])),
+      messaging_product: "whatsapp", recipient_type: "individual", to: item.destination,
+      type: "template", template: {
+        name: campaign.whatsapp_template_name,
+        language: { code: campaign.whatsapp_template_language },
+        components: variables.length ? [{ type: "body", parameters: variables.map(([, text]) => ({ type: "text", text })) }] : [],
+      },
     };
   }
   let response: Response;
@@ -54,8 +61,8 @@ export async function sendMessage(item: SendItem, campaign: CampaignContent, tok
   if (response.status >= 500) throw new SendFailure("Provider response uncertain. Check provider logs before resending.", "review");
   if (!response.ok) throw new SendFailure(`Provider rejected the request (HTTP ${response.status}). Check sender approval, account credits and credentials.`, "failed");
   const data = await response.json().catch(() => null);
-  if (item.channel !== "email" && data?.code !== "ok") throw new SendFailure("Termii did not accept the message. Check the account dashboard.", "failed");
-  const id = item.channel === "email" ? data?.messageId : data?.message_id_str || data?.message_id;
+  if (item.channel === "sms" && data?.code !== "ok") throw new SendFailure("Termii did not accept the SMS. Check the account dashboard.", "failed");
+  const id = item.channel === "email" ? data?.messageId : item.channel === "sms" ? data?.message_id_str || data?.message_id : data?.messages?.[0]?.id;
   if (!id) throw new SendFailure("Provider response has no tracking ID. Check provider logs before resending.", "review");
   return String(id);
 }

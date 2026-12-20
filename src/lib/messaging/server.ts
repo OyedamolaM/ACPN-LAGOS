@@ -20,7 +20,7 @@ export function providerReadiness(): Record<Channel, boolean> {
   return {
     email: common && Boolean(process.env.BREVO_API_KEY && process.env.EMAIL_FROM && (process.env.MESSAGING_WEBHOOK_SECRET?.length ?? 0) >= 24),
     sms: common && termii && Boolean(process.env.TERMII_SENDER_ID),
-    whatsapp: common && termii && Boolean(process.env.TERMII_WHATSAPP_DEVICE_ID),
+    whatsapp: common && Boolean(process.env.META_WHATSAPP_ACCESS_TOKEN && process.env.META_WHATSAPP_PHONE_NUMBER_ID && process.env.META_APP_SECRET && (process.env.META_WEBHOOK_VERIFY_TOKEN?.length ?? 0) >= 24),
   };
 }
 export function authorizedSecret(request: Request, secret: string | undefined) {
@@ -34,6 +34,6 @@ export function messagingError(error: unknown) {
   console.error("Messaging request failed", { code: failure?.code });
   const schemaMissing = ["42P01", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(failure?.code ?? "");
   return NextResponse.json({ error: schemaMissing
-    ? "Apply any missing messaging migrations through 20270209000000_email_batch_checkpoints.sql, then retry."
+    ? "Apply any missing messaging migrations through 20270212000000_meta_inbound_webhook.sql, then retry."
     : "Messaging is temporarily unavailable. Check your database connection and retry." }, { status: 503 });
 }

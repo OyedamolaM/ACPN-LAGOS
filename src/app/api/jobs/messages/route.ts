@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       if (error) throw error;
       const item = data?.[0] as (SendItem & { campaign_id: string; contact_id: string; attempts: number }) | undefined;
       if (!item) break;
-      const { data: campaign, error: campaignError } = await db.from("messaging_campaigns").select("subject,body,whatsapp_template_id,whatsapp_variables,status").eq("id", item.campaign_id).single();
+      const { data: campaign, error: campaignError } = await db.from("messaging_campaigns").select("subject,body,whatsapp_template_name,whatsapp_template_language,whatsapp_variables,status").eq("id", item.campaign_id).single();
       const { data: contact, error: contactError } = await db.from("messaging_contacts").select("unsubscribe_token,channels").eq("id", item.contact_id).single();
       const { data: suppressed, error: suppressionError } = await db.from("messaging_suppressions").select("channel").eq("channel", item.channel).eq("destination", item.destination).maybeSingle();
       let status = "accepted";
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     }
     // Rotate delivery checks so one pending record cannot starve the remainder.
     if (Date.now() < deadline && process.env.TERMII_API_KEY) {
-      const { data: tracking, error } = await db.from("messaging_outbox").select("id,provider_id").eq("status", "accepted").in("channel", ["sms", "whatsapp"]).order("updated_at").limit(3);
+      const { data: tracking, error } = await db.from("messaging_outbox").select("id,provider_id").eq("status", "accepted").eq("channel", "sms").order("updated_at").limit(3);
       if (error) throw error;
       for (const item of tracking ?? []) {
         if (Date.now() >= deadline || !item.provider_id) break;
