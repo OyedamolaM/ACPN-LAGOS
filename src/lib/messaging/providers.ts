@@ -28,7 +28,7 @@ export async function sendMessage(item: SendItem, campaign: CampaignContent, tok
       sender: { name: process.env.EMAIL_FROM_NAME || "ACPN Lagos", email: process.env.EMAIL_FROM },
       to: [{ email: item.destination, name: item.full_name }],
       subject: personalize(campaign.subject, item),
-      htmlContent: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(body).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(unsubscribe)}">Unsubscribe from ACPN conference publicity</a></p></div>`,
+      htmlContent: `<div style="font-family:Arial,sans-serif;line-height:1.6"><p>${escapeHtml(body).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(unsubscribe)}">Unsubscribe from ACPN messages</a></p></div>`,
       textContent: `${body}\n\nUnsubscribe: ${unsubscribe}`,
       headers: { idempotencyKey: item.id, "X-Mailin-custom": item.id },
       tags: ["acpn-conference-publicity"],
