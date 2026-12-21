@@ -1,0 +1,4 @@
+"use client";
+import {useState} from "react";
+import {createSupabaseBrowserClient} from "@/lib/supabase/browser";
+export function ZoneLeaderRequest({zone}:{zone:string}){const[busy,setBusy]=useState(false);const[message,setMessage]=useState("");async function submit(){setBusy(true);setMessage("");try{const{error}=await createSupabaseBrowserClient().rpc("request_zone_leader_role",{target_zone:zone});if(error)throw error;setMessage("Your request was sent to the ACPN Lagos executives for review.")}catch{setMessage("A request may already be pending, or the zone on your profile may need correction. Contact ACPN Lagos if this continues.")}finally{setBusy(false)}}return <button disabled={busy||!zone} onClick={()=>void submit()} className="rounded-full border border-[#dfe6df] px-4 py-2.5 text-sm font-semibold disabled:opacity-50">{busy?"Sending…":"Request zonal leader access"}{message&&<span role="status" className="ml-2">{message}</span>}</button>}
