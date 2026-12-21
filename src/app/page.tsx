@@ -1,111 +1,162 @@
-"use client";
+import Link from "next/link";
+import {
+  ArrowRight,
+  CalendarDays,
+  HeartPulse,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
 import { AcpnLogo } from "@/components/acpn-logo";
+import { AnnouncementCard } from "@/components/announcements/announcement-card";
+import { getPublicAnnouncements } from "@/lib/announcements";
 
-import { useEffect, useState } from "react";
-import { ArrowDown, CalendarDays, Check, CheckCircle2, ChevronRight, Clock3, MapPin } from "lucide-react";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { RatingGroup } from "@/components/survey/rating-group";
-import { ExperienceFeedback } from "@/components/survey/experience-feedback";
-import { improvementAreas, type PreconferenceResponse } from "@/lib/survey";
-import { isEventSurveyOpen, type EventSurveyStage } from "@/lib/survey-availability";
+const priorities = [
+  {
+    icon: HeartPulse,
+    title: "Better care in every community",
+    description:
+      "Championing community pharmacy as an accessible, trusted part of Nigeria’s healthcare system.",
+  },
+  {
+    icon: UsersRound,
+    title: "A stronger professional community",
+    description:
+      "Connecting community pharmacists across Lagos to share knowledge, experience and opportunity.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Leadership that supports practice",
+    description:
+      "Supporting responsible pharmacy practice and the professional growth of our members.",
+  },
+];
 
-const emptyResponse: PreconferenceResponse = {
-  full_name: "", email: "", phone: "", premise: "", zone: "", experience_feedback: {},
-  overall_rating: 0, content_rating: 0, speaker_rating: 0, venue_rating: 0,
-  would_attend_again: "", improvement_areas: [], best_part: "", improvement_suggestion: "",
-  topics_2027: "", expectations_2027: "",
-};
+export const dynamic = "force-dynamic";
+export default async function HomePage() {
+  const notices = await getPublicAnnouncements();
+  return (
+    <main className="min-h-screen bg-[#fbfaf6] text-[#17231d]">
+      <div className="bg-[#0b4933] px-4 py-2 text-center text-xs font-semibold tracking-wide text-white sm:text-sm">
+        ACPN Lagos Continuing Education Conference · March 16–18, 2027
+        <Link href="/conference" className="ml-2 inline-flex items-center gap-1 font-bold text-[#e5f2aa] underline underline-offset-4">
+          Conference details <ArrowRight size={13} />
+        </Link>
+      </div>
 
-export default function Home() {
-  const [openEventStage, setOpenEventStage] = useState<EventSurveyStage | null>(null);
-  useEffect(() => {
-    const refresh = () => setOpenEventStage(isEventSurveyOpen("during") ? "during" : isEventSurveyOpen("post") ? "post" : null);
-    const initial = window.setTimeout(refresh, 0);
-    const timer = window.setInterval(refresh, 60_000);
-    return () => { window.clearTimeout(initial); window.clearInterval(timer); };
-  }, []);
-  const [step, setStep] = useState(0);
-  const [stepError, setStepError] = useState("");
-  const [form, setForm] = useState<PreconferenceResponse>(emptyResponse);
-  const [status, setStatus] = useState<"idle" | "submitting" | "error" | "done">("idle");
-  const [error, setError] = useState("");
-  const update = <K extends keyof PreconferenceResponse>(key: K, value: PreconferenceResponse[K]) => setForm((current) => ({ ...current, [key]: value }));
-  const toggleArea = (area: string) => update("improvement_areas", form.improvement_areas.includes(area) ? form.improvement_areas.filter((item) => item !== area) : [...form.improvement_areas, area]);
+      <header className="border-b border-[#e7e8df] bg-white">
+        <div className="mx-auto flex min-h-[84px] max-w-7xl items-center justify-between gap-5 px-5 sm:px-8">
+          <Link href="/" aria-label="ACPN Lagos home" className="flex shrink-0 items-center gap-3">
+            <AcpnLogo />
+            <span className="leading-tight">
+              <span className="block text-xs font-bold uppercase tracking-[.17em] text-[#126b4a]">ACPN Lagos</span>
+              <span className="mt-1 block text-sm font-semibold text-[#25352c]">Community Pharmacists</span>
+            </span>
+          </Link>
 
-  const stepTitles = ["Your details", "CEC 2026 experience", "Conference areas", "Help us improve", "Looking ahead"];
+          <nav aria-label="Main navigation" className="hidden items-center gap-7 text-sm font-semibold text-[#59665e] lg:flex">
+            <a href="#about" className="transition hover:text-[#126b4a]">About us</a>
+            <a href="#our-work" className="transition hover:text-[#126b4a]">Our work</a>
+            <Link href="/announcements" className="transition hover:text-[#126b4a]">News & notices</Link>
+            <Link href="/conference" className="transition hover:text-[#126b4a]">CEC 2027</Link>
+            <Link href="/conference/surveys" className="transition hover:text-[#126b4a]">Conference survey</Link>
+          </nav>
 
-  function goToStep(nextStep: number) {
-    setStepError("");
-    if (status === "error") { setStatus("idle"); setError(""); }
-    setStep(nextStep);
-    document.getElementById("survey")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function nextStep() {
-    if (step === 0) {
-      const { full_name, email, phone, premise, zone } = form;
-      if (!full_name.trim() || !email.trim() || !phone.trim() || !premise.trim() || !zone.trim()) {
-        setStepError("Please complete all your details before continuing.");
-        return;
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-        setStepError("Please enter a valid email address.");
-        return;
-      }
-      if (!/^[+\d\s().-]+$/.test(phone.trim()) || phone.replace(/\D/g, "").length < 7) {
-        setStepError("Please enter a valid phone number with at least seven digits.");
-        return;
-      }
-    }
-    if (step === 1 && (!form.overall_rating || !form.content_rating || !form.speaker_rating || !form.venue_rating || !form.would_attend_again)) {
-      setStepError("Please answer each rating question and tell us whether you would attend again.");
-      return;
-    }
-    goToStep(step + 1);
-  }
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (step < 4) { nextStep(); return; }
-    setStatus("submitting"); setError("");
-    try {
-      const response = await fetch("/api/surveys/preconference", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "We couldn't save your response.");
-      setStatus("done");
-    } catch (e) { setError(e instanceof Error ? e.message : "Please try again."); setStatus("error"); }
-  }
-
-  return <main className="min-h-screen">
-    <header className="border-b border-[#e4e9e1] bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8"><a href="#top" className="flex items-center gap-3" aria-label="ACPN Lagos home"><AcpnLogo/><span className="leading-tight"><strong className="block text-sm tracking-wide">ACPN LAGOS CEC FEEDBACK FORM</strong><span className="text-xs text-[#68756e]">Continuing Education Conference 2027</span></span></a><span className="hidden rounded-full bg-[#edf5ed] px-4 py-2 text-xs font-semibold text-[#126b4a] sm:inline-flex">CEC 2027 · Lagos</span></div></header>
-
-    <section id="top" className="relative overflow-hidden bg-[#0b4933] text-white"><div className="absolute -right-20 -top-32 h-[480px] w-[480px] rounded-full border border-white/10"/><div className="absolute -right-5 -top-16 h-[350px] w-[350px] rounded-full border border-white/10"/><div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.2fr_.8fr] lg:items-center"><div><h1 className="max-w-3xl text-4xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl lg:text-6xl">Let’s make the next CEC <span className="text-[#d8ee9a]">even better.</span></h1><p className="mt-6 max-w-xl text-base leading-7 text-white/75 sm:text-lg">Tell us what worked at CEC 2026 and what you’d like to see in 2027. Your honest feedback helps us create a more useful, inspiring experience for every pharmacist.</p><a href="#survey" className="mt-9 inline-flex items-center gap-2 rounded-full bg-[#d8ee9a] px-6 py-3.5 font-bold text-[#123e2d] transition hover:bg-[#e7f5c2]">Take the survey <ArrowDown size={17}/></a></div><div className="rounded-[28px] border border-white/15 bg-white/[.07] p-6 backdrop-blur sm:p-8"><div className="mb-6 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-[.15em] text-[#d8ee9a]">Save the dates</span><CalendarDays className="text-[#d8ee9a]" size={20}/></div><h2 className="text-2xl font-bold">ACPN Lagos CEC 2027</h2><p className="mt-2 text-sm leading-6 text-[#d8ee9a]"><strong>Theme:</strong> Innovate, Lead, Grow: Building a Profitable and Patient-Centred Pharmacy in a Digital Age</p><div className="mt-8 space-y-4 border-t border-white/15 pt-6"><p className="flex items-center gap-3 text-sm"><CalendarDays size={17} className="text-[#d8ee9a]"/> March 16–18, 2027</p><p className="flex items-center gap-3 text-sm"><MapPin size={17} className="text-[#d8ee9a]"/> 10 Degrees Events Centre, Oregun, Lagos</p></div><div className="mt-7 flex items-center gap-2 text-xs text-white/55"><Clock3 size={14}/> Your feedback helps shape the programme</div></div></div></section>
-
-    <section id="survey" className="mx-auto max-w-4xl scroll-mt-6 px-5 py-14 sm:px-8 sm:py-20"><div className="mb-9"><div className="text-xs font-bold uppercase tracking-[.16em] text-[#126b4a]">CEC 2026 reflection</div><h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Your experience matters.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#68756e]">Your feedback will help us plan a better conference for you and your practice.</p></div>
-      {status === "done" ? <div className="rounded-3xl border border-[#d9e9dc] bg-white p-9 text-center shadow-sm sm:p-14"><span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#e8f3e7] text-[#126b4a]"><CheckCircle2 size={32}/></span><h2 className="mt-6 text-2xl font-bold">Thank you for sharing.</h2><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#68756e]">Your feedback has been received. It will help shape the CEC 2027 experience.</p></div> : <form onSubmit={submit} className="space-y-5">
-        <div className="rounded-3xl border border-[#e4e9e1] bg-white px-6 py-5 sm:px-9">
-          <div className="flex items-center justify-between gap-4"><p className="text-sm font-bold text-[#126b4a]">Step {step + 1} of {stepTitles.length}</p><p aria-live="polite" className="text-sm text-[#68756e]">{stepTitles[step]}</p></div>
-          <div className="mt-3 grid grid-cols-5 gap-2" aria-hidden="true">{stepTitles.map((title, index) => <span key={title} className={`h-1.5 rounded-full ${index <= step ? "bg-[#126b4a]" : "bg-[#e8ede6]"}`}/>)}</div>
-        </div>
-        <div className="rounded-3xl border border-[#e4e9e1] bg-white p-6 shadow-[0_8px_30px_rgba(24,37,31,.035)] sm:p-9">
-        {step === 0 && <section><SectionHeading number="01" title="Your details" detail="Please provide your contact and pharmacy details with your feedback."/><div className="grid gap-5 sm:grid-cols-2">{([ ["full_name", "Full name", "text", "name", 150], ["email", "Email address", "email", "email", 254], ["phone", "Phone number", "tel", "tel", 30], ["premise", "Pharmacy premises", "text", "organization", 200], ["zone", "Zone", "text", "off", 120] ] as const).map(([key,label,type,autoComplete,max])=><label key={key} className="block text-sm font-semibold">{label} <span className="text-[#c75238]">*</span><input required type={type} autoComplete={autoComplete} maxLength={max} value={form[key]} onChange={e=>update(key,e.target.value)} className="mt-2 block w-full rounded-xl border border-[#e4e9e1] bg-[#fcfdfa] px-4 py-3 font-normal outline-none focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label>)}</div></section>}
-        {step === 1 && <section><SectionHeading number="02" title="Looking back at CEC 2026" detail="Rate each area from 1 (poor) to 5 (excellent)."/><div className="divide-y divide-[#eef0ec]"><RatingGroup name="overall" label="Overall, how would you rate your CEC 2026 experience?" value={form.overall_rating} onChange={(v)=>update("overall_rating",v)}/><RatingGroup name="content" label="How relevant and useful was the conference content?" value={form.content_rating} onChange={(v)=>update("content_rating",v)}/><RatingGroup name="speaker" label="How would you rate the speakers and facilitators?" value={form.speaker_rating} onChange={(v)=>update("speaker_rating",v)}/><RatingGroup name="venue" label="How was the venue and overall event experience?" value={form.venue_rating} onChange={(v)=>update("venue_rating",v)}/></div><fieldset className="mt-6"><legend className="mb-3 text-sm font-semibold">Would you attend CEC again? <span className="text-[#c75238]">*</span></legend><div className="flex flex-wrap gap-2">{["Yes","Maybe","No"].map((option)=><label key={option} className={`cursor-pointer rounded-full border px-5 py-2.5 text-sm font-semibold ${form.would_attend_again===option?"border-[#126b4a] bg-[#eaf3ec] text-[#0b6041]":"border-[#e4e9e1] text-[#68756e] hover:border-[#9cbba7]"}`}><input className="sr-only" type="radio" name="attend" value={option} required checked={form.would_attend_again===option} onChange={()=>update("would_attend_again",option)}/>{option}</label>)}</div></fieldset></section>}
-
-        {step === 2 && <ExperienceFeedback value={form.experience_feedback} onChange={(value) => update("experience_feedback", value)}/>}
-        {step === 3 && <section><SectionHeading number="04" title="Help us improve" detail="What stood out, and where can we do better? (Optional)"/><label className="mb-6 block text-sm font-semibold">What was the best part of CEC 2026?<textarea value={form.best_part} onChange={(e)=>update("best_part",e.target.value)} maxLength={2000} rows={3} placeholder="A session, conversation, moment or idea you’re taking back to your practice…" className="mt-2.5 block w-full resize-y rounded-2xl border border-[#e4e9e1] bg-[#fcfdfa] px-4 py-3 text-sm font-normal outline-none placeholder:text-[#9aa59d] focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label><fieldset><legend className="mb-3 text-sm font-semibold">Which areas could be improved?</legend><p className="mb-3 text-xs text-[#859089]">Select all that apply</p><div className="grid gap-2 sm:grid-cols-2">{improvementAreas.map((area)=><label key={area} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition ${form.improvement_areas.includes(area)?"border-[#9bbda5] bg-[#f0f6ee] text-[#174d36]":"border-[#edf0eb] text-[#4f5d55] hover:bg-[#fcfdfa]"}`}><span className={`grid h-[18px] w-[18px] place-items-center rounded border ${form.improvement_areas.includes(area)?"border-[#126b4a] bg-[#126b4a] text-white":"border-[#cbd4cc] bg-white"}`}>{form.improvement_areas.includes(area)&&<Check size={13}/>}</span><input type="checkbox" className="sr-only" checked={form.improvement_areas.includes(area)} onChange={()=>toggleArea(area)}/>{area}</label>)}</div></fieldset><label className="mt-6 block text-sm font-semibold">What one change would most improve next year’s conference?<textarea value={form.improvement_suggestion} onChange={(e)=>update("improvement_suggestion",e.target.value)} maxLength={3000} rows={3} placeholder="Share a specific idea or suggestion…" className="mt-2.5 block w-full resize-y rounded-2xl border border-[#e4e9e1] bg-[#fcfdfa] px-4 py-3 text-sm font-normal outline-none placeholder:text-[#9aa59d] focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label></section>}
-
-        {step === 4 && <section><SectionHeading number="05" title="Look ahead to 2027" detail="Help us build a programme that meets the moment."/><label className="mb-6 block text-sm font-semibold">What topics would you most like to explore at CEC 2027?<textarea value={form.topics_2027} onChange={(e)=>update("topics_2027",e.target.value)} maxLength={2000} rows={3} placeholder="For example: digital health, business growth, patient-centred care…" className="mt-2.5 block w-full resize-y rounded-2xl border border-[#dce5d7] bg-white px-4 py-3 text-sm font-normal outline-none placeholder:text-[#9aa59d] focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label><label className="block text-sm font-semibold">What would make CEC 2027 especially valuable for you?<textarea value={form.expectations_2027} onChange={(e)=>update("expectations_2027",e.target.value)} maxLength={2000} rows={3} placeholder="What would you like to learn, take away or be able to do?" className="mt-2.5 block w-full resize-y rounded-2xl border border-[#dce5d7] bg-white px-4 py-3 text-sm font-normal outline-none placeholder:text-[#9aa59d] focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label></section>}
-
-        <div className="mt-8 border-t border-[#eef0ec] pt-6">
-          {(stepError || status === "error") && <div role="alert" className="mt-4 rounded-xl border border-[#f0d1c7] bg-[#fff5f1] px-4 py-3 text-sm text-[#9f422e]">{stepError || error}</div>}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-            {step > 0 ? <button type="button" disabled={status === "submitting"} onClick={() => goToStep(step - 1)} className="rounded-full border border-[#dfe6df] px-6 py-3.5 text-sm font-bold text-[#355346] disabled:opacity-60">Back</button> : <span/>}
-            {step < 4 ? <button type="button" onClick={nextStep} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#126b4a] px-6 py-3.5 text-sm font-bold text-white hover:bg-[#0b4933]">Continue <ChevronRight size={17}/></button> : <button type="submit" disabled={status === "submitting"} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#126b4a] px-6 py-3.5 text-sm font-bold text-white hover:bg-[#0b4933] disabled:opacity-70">{status === "submitting" ? "Sending your feedback…" : "Submit feedback"} <ChevronRight size={17}/></button>}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link href="/member/register" className="hidden rounded-full px-4 py-2.5 text-sm font-bold text-[#126b4a] transition hover:bg-[#edf5ec] sm:inline-flex">
+              Join as a member
+            </Link>
+            <Link href="/member/login" className="inline-flex items-center gap-2 rounded-full bg-[#126b4a] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0b4933] sm:px-5">
+              Member area <ArrowRight size={15} />
+            </Link>
           </div>
         </div>
+        <nav aria-label="Mobile navigation" className="flex gap-5 overflow-x-auto border-t border-[#f0f0eb] px-5 py-3 text-xs font-semibold text-[#59665e] lg:hidden sm:px-8">
+          <a href="#about" className="shrink-0">About us</a>
+          <a href="#our-work" className="shrink-0">Our work</a>
+          <Link href="/announcements" className="shrink-0">News & notices</Link>
+          <Link href="/conference" className="shrink-0">CEC 2027</Link>
+          <Link href="/conference/surveys" className="shrink-0">Conference survey</Link>
+        </nav>
+      </header>
+
+      <section className="relative isolate overflow-hidden bg-[#0a3c2b] text-white">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_42%,rgba(143,181,83,.34),transparent_36%),linear-gradient(120deg,#082f22_0%,#0b4933_55%,#175638_100%)]" />
+        <div aria-hidden="true" className="absolute -right-36 top-8 -z-10 h-[520px] w-[520px] rounded-full border border-white/10 sm:right-[-7rem]" />
+        <div aria-hidden="true" className="absolute -right-16 top-28 -z-10 h-[340px] w-[340px] rounded-full border border-white/10" />
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.1fr_.9fr] lg:py-28">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-[#d8ee9a]">Association of Community Pharmacists of Nigeria · Lagos State</p>
+            <h1 className="mt-6 max-w-3xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Advancing community pharmacy. <span className="text-[#d8ee9a]">Improving lives.</span></h1>
+            <p className="mt-6 max-w-2xl text-base leading-7 text-white/78 sm:text-lg sm:leading-8">We bring community pharmacists together to strengthen professional practice, support better patient care and contribute to healthier communities across Lagos State.</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <a href="#about" className="inline-flex items-center gap-2 rounded-full bg-[#d8ee9a] px-6 py-3.5 font-bold text-[#123e2d] transition hover:bg-[#e7f5c2]">Discover ACPN Lagos <ArrowRight size={17} /></a>
+              <Link href="/conference" className="rounded-full border border-white/35 px-6 py-3.5 font-bold text-white transition hover:bg-white/10">Explore CEC 2027</Link>
+            </div>
+          </div>
+
+          <Link href="/conference" className="group relative overflow-hidden rounded-[28px] border border-white/20 bg-white/[.08] p-6 shadow-2xl backdrop-blur-sm transition hover:bg-white/[.12] sm:p-8">
+            <div aria-hidden="true" className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-[#d8ee9a]/10 blur-2xl" />
+            <div className="relative flex items-center justify-between gap-4"><span className="text-xs font-bold uppercase tracking-[.17em] text-[#d8ee9a]">Save the dates</span><CalendarDays className="text-[#d8ee9a]" size={23} /></div>
+            <h2 className="relative mt-6 text-2xl font-bold sm:text-3xl">ACPN Lagos CEC 2027</h2>
+            <p className="relative mt-4 text-sm font-semibold leading-6 text-[#e5f2aa]">Innovate, Lead, Grow: Building a Profitable and Patient-Centred Pharmacy in a Digital Age</p>
+            <div className="relative mt-7 grid gap-4 border-t border-white/15 pt-6 text-sm sm:grid-cols-2">
+              <div><p className="text-xs font-bold uppercase tracking-wider text-white/55">Dates</p><p className="mt-1 font-semibold">March 16–18, 2027</p></div>
+              <div><p className="text-xs font-bold uppercase tracking-wider text-white/55">Venue</p><p className="mt-1 font-semibold">10 Degrees Events Centre, Oregun</p></div>
+            </div>
+            <span className="relative mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#d8ee9a]">Conference information <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span>
+          </Link>
         </div>
-      </form>}
-      <footer className="mt-10 flex flex-col justify-between gap-3 border-t border-[#e4e9e1] pt-5 text-xs text-[#849087] sm:flex-row"><span>ACPN Lagos State · Continuing Education Conference</span><span>March 16–18, 2027 · 10 Degrees Event Center, Oregun, Lagos</span><nav aria-label="Other conference surveys" className="flex flex-wrap gap-3">{openEventStage && <><a className="underline" href={`/survey/${openEventStage}`}>{openEventStage === "during" ? "During-event member survey" : "Post-conference member survey"}</a><a className="underline" href={`/survey/exhibitors/${openEventStage}`}>{openEventStage === "during" ? "During-event exhibitor survey" : "Post-conference exhibitor survey"}</a></>}<a className="underline" href="/survey/partners">Exhibitor & sponsor survey</a></nav></footer>
-    </section>
-  </main>;
+      </section>
+
+      <section id="about" className="scroll-mt-8 px-5 py-16 sm:px-8 sm:py-20">
+        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-20">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">Who we are</p>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">A voice for community pharmacy in Lagos.</h2>
+          </div>
+          <div className="max-w-3xl">
+            <p className="text-base leading-8 text-[#59665e]">The Association of Community Pharmacists of Nigeria, Lagos State, represents pharmacists serving people and communities through pharmacy practice. We work to strengthen the profession, encourage continuing education and support the contribution of community pharmacists to public health.</p>
+            <Link href="/member/register" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#126b4a] hover:underline">Member access and registration <ArrowRight size={16} /></Link>
+          </div>
+        </div>
+      </section>
+
+      <section id="our-work" className="scroll-mt-8 border-y border-[#e7e8df] bg-white px-5 py-16 sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-7xl">
+          <div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">Our work</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Supporting pharmacists and the communities they serve.</h2></div>
+          <div className="mt-9 grid gap-4 md:grid-cols-3">
+            {priorities.map(({ icon: Icon, title, description }, index) => <article key={title} className="rounded-3xl border border-[#e7e8df] bg-[#fbfaf6] p-6 sm:p-7"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#eaf2e5] text-[#126b4a]"><Icon size={22} /></span><p className="mt-6 text-xs font-bold text-[#8a987d]">0{index + 1}</p><h3 className="mt-2 text-lg font-bold">{title}</h3><p className="mt-2 text-sm leading-6 text-[#68756e]">{description}</p></article>)}
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-[#f3f4ed] px-5 py-16 sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-7xl"><div className="flex flex-wrap items-end justify-between gap-5"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">From ACPN Lagos</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">News and notices</h2></div><Link href="/announcements" className="inline-flex items-center gap-2 text-sm font-bold text-[#126b4a] hover:underline">View all updates <ArrowRight size={16}/></Link></div>
+          {notices.failed ? <p className="mt-7 rounded-2xl bg-white p-5 text-sm text-[#68756e]">Updates are temporarily unavailable. Please check back later.</p> : notices.items.length ? <div className="mt-8 grid gap-4 md:grid-cols-3">{notices.items.map(notice=><AnnouncementCard key={notice.id} notice={notice}/>)}</div> : <p className="mt-7 rounded-2xl bg-white p-5 text-sm text-[#68756e]">There are no published notices yet.</p>}
+        </div>
+      </section>
+
+      <section className="px-5 py-16 sm:px-8 sm:py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 rounded-[28px] bg-[#eef3e8] p-6 sm:p-9 lg:grid-cols-[1fr_auto] lg:p-12">
+          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">Help shape the conference</p><h2 className="mt-3 max-w-2xl text-2xl font-extrabold sm:text-3xl">Tell us what would make CEC 2027 more valuable for you.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#5d6c60]">Share your experience at CEC 2026 and your ideas for the next conference.</p></div>
+          <Link href="/conference/surveys" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#126b4a] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#0b4933]">Open conference survey <ArrowRight size={16} /></Link>
+        </div>
+      </section>
+
+      <section className="border-t border-[#e7e8df] bg-[#f3f4ed] px-5 py-12 sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">For ACPN Lagos members</p><h2 className="mt-2 text-xl font-extrabold">Your member services are in the secure member area.</h2><p className="mt-2 text-sm text-[#68756e]">Sign in to access your profile and available chapter services.</p></div>
+          <Link href="/member/login" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-[#126b4a]/25 bg-white px-5 py-3 text-sm font-bold text-[#126b4a] transition hover:bg-[#edf5ec]">Member sign in <ArrowRight size={16} /></Link>
+        </div>
+      </section>
+
+      <footer className="bg-[#0b3325] px-5 py-9 text-white sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3"><AcpnLogo /><div><p className="text-sm font-bold">ACPN Lagos State</p><p className="mt-1 text-xs text-white/65">Association of Community Pharmacists of Nigeria</p></div></div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-white/75"><Link href="/conference">CEC 2027</Link><Link href="/conference/surveys">Conference survey</Link><Link href="/member/login">Member sign in</Link></div>
+          <p className="text-xs text-white/55">© {new Date().getFullYear()} ACPN Lagos State</p>
+        </div>
+      </footer>
+    </main>
+  );
 }
