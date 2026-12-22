@@ -34,6 +34,6 @@ export function messagingError(error: unknown) {
   console.error("Messaging request failed", { code: failure?.code });
   const schemaMissing = ["42P01", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(failure?.code ?? "");
   return NextResponse.json({ error: schemaMissing
-    ? "Apply any missing messaging migrations through 20270212000000_meta_inbound_webhook.sql, then retry."
+    ? "Apply any missing messaging migrations through 20270214000000_campaign_banner_storage.sql, then retry."
     : "Messaging is temporarily unavailable. Check your database connection and retry." }, { status: 503 });
 }

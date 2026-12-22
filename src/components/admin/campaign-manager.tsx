@@ -9,7 +9,7 @@ import { messagingApi } from "./messaging-api";
 import { EmailControls } from "./email-controls";
 import type { EmailStatus } from "@/lib/messaging/email-controls";
 
-type Campaign = { id: string; title: string; subject: string; body: string; channels: Channel[]; zone: string; scheduled_at: string; status: string; counts: Record<string, number>; whatsapp_template_name: string; whatsapp_template_language: string; whatsapp_variables: Record<string, string> };
+type Campaign = { id: string; title: string; subject: string; body: string; email_banner_url: string; email_cta_label: string; email_cta_url: string; channels: Channel[]; zone: string; scheduled_at: string; status: string; counts: Record<string, number>; whatsapp_template_name: string; whatsapp_template_language: string; whatsapp_variables: Record<string, string> };
 type Overview = { contacts: number; zones: string[]; campaigns: Campaign[]; providers: Record<Channel, boolean>; worker_last_seen: string | null; worker_ready: boolean; email_controls: EmailStatus | null };
 type Audience = { channel: Channel; recipients: number };
 type Result = { id: string; full_name: string; channel: Channel; destination: string; status: string; error: string | null };
@@ -72,6 +72,10 @@ function CampaignComposer({ zones, onSaved }: { zones: string[]; onSaved: () => 
   const [subject, setSubject] = useState("You are invited: ACPN Lagos CEC 2027");
   const [body, setBody] = useState("Dear {name},\n\nJoin ACPN Lagos CEC 2027 on March 16–18, 2027 at 10 Degrees Events Centre, Oregun, Lagos.\n\nTheme: Innovate, Lead, Grow: Building a Profitable and Patient-Centred Pharmacy in a Digital Age.\n\nWe look forward to welcoming you!");
   const [selected, setSelected] = useState<Channel[]>(["email"]);
+  const [bannerUrl, setBannerUrl] = useState("");
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [ctaLabel, setCtaLabel] = useState("");
+  const [ctaUrl, setCtaUrl] = useState("");
   const [zone, setZone] = useState("");
   const [schedule, setSchedule] = useState("");
   const [template, setTemplate] = useState("");
@@ -79,12 +83,24 @@ function CampaignComposer({ zones, onSaved }: { zones: string[]; onSaved: () => 
   const [variables, setVariables] = useState('{"1":"{name}","2":"{unsubscribe_url}"}');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  async function uploadBanner(file: File | undefined) {
+    if (!file) return;
+    setUploadingBanner(true); setError("");
+    try {
+      const form = new FormData(); form.set("file", file);
+      const response = await fetch("/api/admin/messaging/banner", { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not upload banner image.");
+      setBannerUrl(result.url);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not upload banner image."); }
+    finally { setUploadingBanner(false); }
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
       let data: unknown = {};
       if (selected.includes("whatsapp")) { try { data = JSON.parse(variables); } catch { throw new Error("WhatsApp variables must be valid JSON."); } }
-      await messagingApi("", { title, subject, body, channels: selected, zone, scheduled_at: schedule ? new Date(`${schedule}:00+01:00`).toISOString() : new Date().toISOString(), whatsapp_template_name: template, whatsapp_template_language: templateLanguage, whatsapp_variables: data });
+      await messagingApi("", { title, subject, body, email_banner_url: bannerUrl, email_cta_label: ctaLabel, email_cta_url: ctaUrl, channels: selected, zone, scheduled_at: schedule ? new Date(`${schedule}:00+01:00`).toISOString() : new Date().toISOString(), whatsapp_template_name: template, whatsapp_template_language: templateLanguage, whatsapp_variables: data });
       onSaved();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save draft."); }
     finally { setBusy(false); }
@@ -95,7 +111,8 @@ function CampaignComposer({ zones, onSaved }: { zones: string[]; onSaved: () => 
     <label className="block text-sm font-semibold">Audience<select value={zone} onChange={event => setZone(event.target.value)} className={inputClass}><option value="">All zones</option>{zones.map(value => <option key={value}>{value}</option>)}</select></label>
     <label className="block text-sm font-semibold">Send at (Lagos time)<input type="datetime-local" step={60} value={schedule} onChange={event => setSchedule(event.target.value)} className={inputClass}/><span className="mt-2 block text-xs font-normal text-[#68756e]">Optional. Leave blank to begin after you confirm and schedule.</span></label>
     {selected.includes("email") && <label className="block text-sm font-semibold">Email subject<input required maxLength={180} value={subject} onChange={event => setSubject(event.target.value)} className={inputClass}/></label>}
+    {selected.includes("email") && <div className="space-y-4 rounded-xl bg-[#f7f8f4] p-4"><p className="text-sm font-bold">Email design and marketing material</p><label className="block text-sm font-semibold">Upload banner image (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void uploadBanner(event.target.files?.[0])} className={inputClass}/><span className="mt-2 block text-xs font-normal leading-5 text-[#68756e]">{uploadingBanner ? "Uploading…" : "JPG, PNG or WebP, up to 3 MB. The uploaded image is stored for use in email."}</span></label><label className="block text-sm font-semibold">Or paste an existing public image URL<input type="url" inputMode="url" placeholder="https://…" value={bannerUrl} onChange={event => setBannerUrl(event.target.value)} className={inputClass}/></label>{bannerUrl && <img src={bannerUrl} alt="Email banner preview" className="max-h-40 max-w-full rounded-lg border border-[#dfe6df] object-contain"/>}<label className="block text-sm font-semibold">Button text (optional)<input maxLength={60} placeholder="Register now" value={ctaLabel} onChange={event => setCtaLabel(event.target.value)} className={inputClass}/></label><label className="block text-sm font-semibold">Button destination (optional)<input type="url" inputMode="url" placeholder="https://…" value={ctaUrl} onChange={event => setCtaUrl(event.target.value)} className={inputClass}/><span className="mt-2 block text-xs font-normal leading-5 text-[#68756e]">Enter both button fields, or leave both blank. They must use HTTPS.</span></label></div>}
     <label className="block text-sm font-semibold">Message / campaign preview<textarea required rows={7} maxLength={3000} value={body} onChange={event => setBody(event.target.value)} className={inputClass}/><span className="mt-2 block text-xs font-normal leading-5 text-[#68756e]">Use {"{name}"} and {"{zone}"} to personalise. Email and SMS include an unsubscribe link. Long SMS messages may cost multiple credits.</span></label>
     {selected.includes("whatsapp") && <div className="space-y-4 rounded-xl bg-[#f7f8f4] p-4"><p className="text-sm leading-6">WhatsApp sends an approved Meta template, rather than the message above. Match body variables to the template and include an opt-out link.</p><label className="block text-sm font-semibold">Approved template name<input required maxLength={200} value={template} onChange={event => setTemplate(event.target.value)} className={inputClass}/></label><label className="block text-sm font-semibold">Template language code<input required maxLength={20} value={templateLanguage} onChange={event => setTemplateLanguage(event.target.value)} className={inputClass}/><span className="mt-2 block text-xs font-normal">For example, en_US. Use the exact language code shown in WhatsApp Manager.</span></label><label className="block text-sm font-semibold">Template body variables (JSON)<textarea rows={3} maxLength={5000} value={variables} onChange={event => setVariables(event.target.value)} className={inputClass}/><span className="mt-2 block text-xs font-normal">Include {"{unsubscribe_url}"} in an approved template body variable so members can opt out.</span></label></div>}
-    <button disabled={busy || !selected.length} className={buttonClass}>{busy ? "Saving…" : "Save draft"}</button></fieldset>{error && <p role="alert" className="rounded-xl bg-[#fff5f1] p-3 text-sm text-[#9f422e]">{error}</p>}</form></section>;
+    <button disabled={busy || uploadingBanner || !selected.length} className={buttonClass}>{busy ? "Saving…" : "Save draft"}</button></fieldset>{error && <p role="alert" className="rounded-xl bg-[#fff5f1] p-3 text-sm text-[#9f422e]">{error}</p>}</form></section>;
 }
