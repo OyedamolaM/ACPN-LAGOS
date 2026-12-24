@@ -29,13 +29,17 @@ export async function sendMessage(item: SendItem, campaign: CampaignContent, tok
       ? `<img src="${escapeHtml(campaign.email_banner_url)}" alt="ACPN Lagos campaign" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0">` : "";
     const cta = campaign.email_cta_label && campaign.email_cta_url && /^https:\/\//i.test(campaign.email_cta_url)
       ? `<p style="margin:28px 0"><a href="${escapeHtml(campaign.email_cta_url)}" style="display:inline-block;background:#126b4a;color:#fff;text-decoration:none;font-weight:bold;padding:14px 24px;border-radius:6px">${escapeHtml(personalize(campaign.email_cta_label, item))}</a></p>` : "";
+    const followupPhone = process.env.EMAIL_FOLLOWUP_PHONE?.trim() || "";
+    const phoneDigits = followupPhone.replace(/[^+\d]/g, "");
+    const signaturePhoneHtml = phoneDigits ? `<br><a href="tel:${escapeHtml(phoneDigits)}" style="color:#126b4a;text-decoration:none">${escapeHtml(followupPhone)}</a>` : "";
+    const signaturePhoneText = phoneDigits ? `\n${followupPhone}` : "";
     payload = {
       sender: { name: process.env.EMAIL_FROM_NAME || "ACPN Lagos", email: process.env.EMAIL_FROM },
       replyTo: { email: process.env.EMAIL_REPLY_TO || process.env.EMAIL_FROM! },
       to: [{ email: item.destination, name: item.full_name }],
       subject: personalize(campaign.subject, item),
-      htmlContent: `<div style="margin:0;background:#f4f7f4;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#26332d"><div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e3e9e4"><div style="padding:18px 24px;background:#126b4a;color:#fff;font-size:18px;font-weight:bold">ACPN Lagos</div>${banner}<div style="padding:28px 30px;line-height:1.7;font-size:16px">${paragraphs}${cta}<p style="margin:24px 0 0">Regards,<br><strong>ACPN Lagos</strong></p></div><div style="padding:18px 24px;background:#f7f8f4;color:#68756e;font-size:12px;line-height:1.5">You are receiving this message because ACPN Lagos has your contact details for member and conference communications.<br><a style="color:#126b4a" href="${escapeHtml(unsubscribe)}">Unsubscribe from ACPN conference publicity</a></div></div></div>`,
-      textContent: `${body}${campaign.email_cta_label && campaign.email_cta_url ? `\n\n${personalize(campaign.email_cta_label, item)}: ${campaign.email_cta_url}` : ""}\n\nUnsubscribe: ${unsubscribe}`,
+      htmlContent: `<div style="margin:0;background:#f4f7f4;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#26332d"><div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e3e9e4"><div style="padding:18px 24px;background:#126b4a;color:#fff;font-size:18px;font-weight:bold">ACPN Lagos</div>${banner}<div style="padding:28px 30px;line-height:1.7;font-size:16px">${paragraphs}${cta}<p style="margin:24px 0 0">Regards,<br><strong>ACPN Lagos</strong>${signaturePhoneHtml}</p></div><div style="padding:18px 24px;background:#f7f8f4;color:#68756e;font-size:12px;line-height:1.5">You are receiving this message because ACPN Lagos has your contact details for member and conference communications.<br><a style="color:#126b4a" href="${escapeHtml(unsubscribe)}">Unsubscribe from ACPN conference publicity</a></div></div></div>`,
+      textContent: `${body}${campaign.email_cta_label && campaign.email_cta_url ? `\n\n${personalize(campaign.email_cta_label, item)}: ${campaign.email_cta_url}` : ""}\n\nRegards,\nACPN Lagos${signaturePhoneText}\n\nUnsubscribe: ${unsubscribe}`,
       headers: { idempotencyKey: item.id, "X-Mailin-custom": item.id },
       tags: ["acpn-conference-publicity"],
     };
