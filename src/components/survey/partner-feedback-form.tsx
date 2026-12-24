@@ -13,7 +13,6 @@ export function PartnerFeedbackForm() {
   const [attended, setAttended] = useState("");
   const [rating, setRating] = useState("");
   const [attending, setAttending] = useState("");
-  const [expectations, setExpectations] = useState("");
   const [improvement, setImprovement] = useState("");
   const [suggestions, setSuggestions] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +33,6 @@ export function PartnerFeedbackForm() {
           // Only sent for companies that attended, even if a rating was picked earlier
           overall_rating: attended === "yes" ? Number(rating) : null,
           attending_this_year: attending,
-          expectations,
           improvement_suggestion: improvement,
           company_suggestions: suggestions,
         }),
@@ -79,8 +77,6 @@ export function PartnerFeedbackForm() {
             )}
 
             <Choice name="attending" label="Is your company attending this year?" options={YES_NO_MAYBE} value={attending} set={setAttending} />
-
-            <Area label="What would you like to see this year?" value={expectations} set={setExpectations} />
             <Area label="What would you like us to improve on from last year?" value={improvement} set={setImprovement} />
             <Area label="What are your suggestions to make your CEC experience better for your company?" value={suggestions} set={setSuggestions} />
 

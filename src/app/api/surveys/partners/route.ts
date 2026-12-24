@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     !["yes", "no"].includes(attended) ||
     (attended === "yes" && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) ||
     !["yes", "no", "maybe"].includes(b.attending_this_year) ||
-    ![b.expectations, b.improvement_suggestion, b.company_suggestions].every(isText)
+    ![b.improvement_suggestion, b.company_suggestions].every(isText)
   ) return invalid();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,7 +31,6 @@ export async function POST(request: Request) {
     attended_last_year: attended === "yes",
     overall_rating: attended === "yes" ? rating : null,
     future_interest: b.attending_this_year, // same question as before, same column
-    expectations: b.expectations,
     improvement_suggestion: b.improvement_suggestion,
     value_received: b.company_suggestions, // held this question's answers before
   });
