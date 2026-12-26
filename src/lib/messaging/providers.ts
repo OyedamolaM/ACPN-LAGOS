@@ -15,6 +15,17 @@ function termiiUrl(path: string) {
   if (base.protocol !== "https:" || !base.hostname.endsWith(".termii.com")) throw new SendFailure("Set the HTTPS Termii base URL from your dashboard.", "failed");
   return new URL(path, base.origin).href;
 }
+export async function termiiWalletBalance(): Promise<{ balance: number; currency: string }> {
+  if (!process.env.TERMII_API_KEY || !process.env.TERMII_BASE_URL) throw new Error("Termii is not configured.");
+  const url = new URL(termiiUrl("/api/get-balance"));
+  url.searchParams.set("api_key", process.env.TERMII_API_KEY);
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "error" });
+  if (!response.ok) throw new Error("Termii balance request failed.");
+  const data = await response.json() as { balance?: unknown; currency?: unknown };
+  const balance = Number(data.balance);
+  if (!Number.isFinite(balance) || typeof data.currency !== "string") throw new Error("Termii returned an invalid balance.");
+  return { balance, currency: data.currency };
+}
 export async function sendMessage(item: SendItem, campaign: CampaignContent, token: string) {
   const unsubscribe = `${siteUrl()}/messages/unsubscribe?token=${token}`;
   const body = personalize(campaign.body, item);
@@ -45,9 +56,8 @@ export async function sendMessage(item: SendItem, campaign: CampaignContent, tok
     };
   } else if (item.channel === "sms") {
     url = termiiUrl("/api/sms/send");
-    const sms = `${body}\nStop: ${unsubscribe}`;
-    if (sms.length > 1600) throw new SendFailure("SMS exceeds 1,600 characters including its unsubscribe link.", "failed");
-    payload = { api_key: process.env.TERMII_API_KEY, to: item.destination, from: process.env.TERMII_SENDER_ID, sms, type: "plain", channel: "generic" };
+    if (body.length > 1600) throw new SendFailure("SMS exceeds Termii's 1,600-character limit.", "failed");
+    payload = { api_key: process.env.TERMII_API_KEY, to: item.destination, from: process.env.TERMII_SENDER_ID, sms: body, type: "plain", channel: "generic" };
   } else {
     const graphVersion = process.env.META_WHATSAPP_GRAPH_VERSION || "v24.0";
     if (!/^v\d+\.\d+$/.test(graphVersion)) throw new SendFailure("Set a valid Meta Graph API version, such as v24.0.", "failed");

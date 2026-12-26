@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 type TermiiReport = {
   message_id?: unknown;
   status?: unknown;
+  cost?: unknown;
 };
 
 function signatureMatches(actual: string, rawBody: string, secret: string) {
@@ -50,8 +51,11 @@ export async function POST(request: Request) {
   }
 
   const db = messagingDatabase();
+  const parsedCost = typeof report.cost === "number" || typeof report.cost === "string" ? Number(report.cost) : NaN;
+  const updateValues: { status: string; error: string | null; updated_at: string; provider_cost?: number } = { status, error: status === "failed" ? `Termii: ${String(report.status).slice(0, 120)}` : null, updated_at: new Date().toISOString() };
+  if (Number.isFinite(parsedCost) && parsedCost >= 0) updateValues.provider_cost = parsedCost;
   let update = db.from("messaging_outbox")
-    .update({ status, error: status === "failed" ? `Termii: ${String(report.status).slice(0, 120)}` : null, updated_at: new Date().toISOString() }, { count: "exact" })
+    .update(updateValues, { count: "exact" })
     .eq("channel", "sms")
     .eq("provider_id", report.message_id);
 

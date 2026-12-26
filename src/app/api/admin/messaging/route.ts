@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { campaignSchema } from "@/lib/messaging/shared";
 import { messagingError, providerReadiness } from "@/lib/messaging/server";
+import { termiiWalletBalance } from "@/lib/messaging/providers";
 
 export async function GET() {
   try {
@@ -16,7 +17,9 @@ export async function GET() {
     if (emailError) throw emailError;
     if (batchError) throw batchError;
     const workerReady = Boolean(data.worker_last_seen && Date.now() - new Date(data.worker_last_seen).getTime() < 300000);
-    return NextResponse.json({ ...data, email_controls: email ? { ...email, batch } : null, providers: providerReadiness(), worker_ready: workerReady }, { headers: { "Cache-Control": "private, no-store" } });
+    const wallet = await termiiWalletBalance().catch(() => null);
+    const smsRate = Number(process.env.TERMII_SMS_PRICE_PER_PART_NGN);
+    return NextResponse.json({ ...data, email_controls: email ? { ...email, batch } : null, providers: providerReadiness(), worker_ready: workerReady, termii_wallet: wallet, termii_sms_price_per_part: wallet?.currency === "NGN" && Number.isFinite(smsRate) && smsRate > 0 ? smsRate : null }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return messagingError(error); }
 }
 
