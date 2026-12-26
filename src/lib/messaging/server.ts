@@ -34,7 +34,7 @@ export function messagingError(error: unknown) {
   console.error("Messaging request failed", { code: failure?.code });
   const schemaMissing = ["42P01", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(failure?.code ?? "");
   return NextResponse.json({ error: schemaMissing
-    ? "Apply any missing messaging migrations through 20270215000000_campaign_email_insert_grants.sql, then retry."
+    ? "Apply any missing messaging migrations through 20270218000000_campaign_list_update_grant.sql, then retry."
     : failure?.code === "42501"
       ? "The database denied this messaging action. Check the latest messaging migrations and administrator permissions."
     : "Messaging is temporarily unavailable. Check your database connection and retry." }, { status: 503 });

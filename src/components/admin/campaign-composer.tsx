@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { channels, type Channel } from "@/lib/messaging/shared";
 import { messagingApi } from "./messaging-api";
 
@@ -27,7 +27,8 @@ export function CampaignComposer({ lists, zones, initialListId, campaign, regist
   const [template, setTemplate] = useState(campaign?.whatsapp_template_name ?? "");
   const [templateLanguage, setTemplateLanguage] = useState(campaign?.whatsapp_template_language ?? "en_US");
   const [variables, setVariables] = useState(JSON.stringify(campaign?.whatsapp_variables ?? { "1": "{name}", "2": "{unsubscribe_url}" }, null, 2));
-  const [draftId, setDraftId] = useState(campaign?.id ?? "");
+  const draftIdRef = useRef(campaign?.id ?? "");
+  const saveQueueRef = useRef<Promise<string>>(Promise.resolve(campaign?.id ?? ""));
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,22 +46,25 @@ export function CampaignComposer({ lists, zones, initialListId, campaign, regist
     return { title, contact_list_id: contactListId, subject: selected.includes("email") ? subject : "", body, email_banner_url: bannerUrl, email_cta_label: ctaLabel, email_cta_url: ctaUrl, channels: selected, zone, scheduled_at: scheduledAt, whatsapp_template_name: template, whatsapp_template_language: templateLanguage, whatsapp_variables: parsedVariables };
   }, [title, contactListId, subject, body, bannerUrl, ctaLabel, ctaUrl, selected, zone, template, templateLanguage, variables]);
 
-  const saveDraft = useCallback(async (scheduledAt = new Date().toISOString()) => {
+  const saveDraft = useCallback((scheduledAt = new Date().toISOString()) => {
     const values = payload(scheduledAt);
     if (!contactListId || !values.title.trim() || !values.body.trim() || !selected.length) throw new Error("Choose a list and complete the message first.");
-    setSaving(true); setError(""); setStatus("Saving…");
-    try {
-      if (draftId) await messagingApi("", { id: draftId, ...values }, "PUT");
-      else {
-        const created = await messagingApi("", values);
-        setDraftId(created.id);
+    const operation = saveQueueRef.current.catch(() => draftIdRef.current).then(async () => {
+      setSaving(true); setError(""); setStatus("Saving…");
+      try {
+        const id = draftIdRef.current;
+        if (id) await messagingApi("", { id, ...values }, "PUT");
+        else {
+          const created = await messagingApi("", values);
+          draftIdRef.current = created.id as string;
+        }
         setStatus("Saved");
-        return created.id as string;
-      }
-      setStatus("Saved");
-      return draftId;
-    } finally { setSaving(false); }
-  }, [payload, contactListId, selected.length, draftId]);
+        return draftIdRef.current;
+      } finally { setSaving(false); }
+    });
+    saveQueueRef.current = operation;
+    return operation;
+  }, [payload, contactListId, selected.length]);
 
   useEffect(() => {
     const timer = setTimeout(() => { void saveDraft().catch(cause => { setStatus(""); setError(cause instanceof Error ? cause.message : "Could not save this message."); }); }, 900);
@@ -73,7 +77,7 @@ export function CampaignComposer({ lists, zones, initialListId, campaign, regist
       const id = await saveDraft(scheduledAt);
       const preview = await messagingApi("/campaign", { id, action: "preview" });
       const count = (preview.audience as { recipients: number }[]).reduce((sum, item) => sum + Number(item.recipients), 0);
-      if (!count) throw new Error("No one in this list has the selected contact details and permission.");
+      if (!count) throw new Error("No one in this list can receive the selected channel. Check that people have an email address or phone number and that they agreed to receive this channel when the list was imported.");
       const result = await messagingApi("/campaign", { id, action: "launch", expected_count: count });
       setDialog(null);
       onSaved(label === "sent" ? `${result.queued} messages sent to the sending queue.` : `Message scheduled for ${new Date(scheduledAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })}.`);
