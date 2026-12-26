@@ -8,12 +8,18 @@ export async function POST(request: Request) {
   try {
     const session = await getAdminSession();
     if (!session) return NextResponse.json({ error: "Admin sign-in required." }, { status: 401 });
-    const parsed = z.object({ id: z.uuid(), action: z.enum(["preview", "launch", "cancel"]), expected_count: z.number().int().min(1).optional() }).safeParse(await request.json());
+    const parsed = z.object({ id: z.uuid(), action: z.enum(["preview", "launch", "cancel", "reschedule"]), expected_count: z.number().int().min(1).optional(), scheduled_at: z.iso.datetime({ offset: true }).optional() }).safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "Invalid campaign action." }, { status: 400 });
     if (parsed.data.action === "preview") {
       const { data, error } = await session.supabase.rpc("messaging_audience", { campaign: parsed.data.id });
       if (error) throw error;
       return NextResponse.json({ audience: data });
+    }
+    if (parsed.data.action === "reschedule") {
+      if (!parsed.data.scheduled_at) return NextResponse.json({ error: "Choose a new time." }, { status: 400 });
+      const { error } = await session.supabase.rpc("messaging_reschedule_campaign", { campaign: parsed.data.id, next_time: parsed.data.scheduled_at });
+      if (error) throw error;
+      return NextResponse.json({ updated: true });
     }
     if (parsed.data.action === "launch") {
       if (!parsed.data.expected_count) return NextResponse.json({ error: "Review the audience before scheduling." }, { status: 400 });

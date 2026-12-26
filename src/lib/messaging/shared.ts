@@ -18,6 +18,7 @@ export const contactSchema = z.object({
 export type ImportedContact = z.output<typeof contactSchema>;
 export const campaignSchema = z.object({
   title: z.string().trim().min(1).max(180),
+  contact_list_id: z.uuid(),
   subject: z.string().trim().max(180).default(""),
   body: z.string().trim().min(1).max(3000),
   email_banner_url: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(2000)]).default(""),

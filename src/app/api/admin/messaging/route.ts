@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { campaignSchema } from "@/lib/messaging/shared";
 import { messagingError, providerReadiness } from "@/lib/messaging/server";
@@ -28,5 +29,18 @@ export async function POST(request: Request) {
     const { data, error } = await session.supabase.from("messaging_campaigns").insert(parsed.data).select("id").single();
     if (error) throw error;
     return NextResponse.json(data, { status: 201 });
+  } catch (error) { return messagingError(error); }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const session = await getAdminSession();
+    if (!session) return NextResponse.json({ error: "Please sign in as an administrator." }, { status: 401 });
+    const parsed = campaignSchema.extend({ id: z.uuid() }).safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
+    const { id, ...values } = parsed.data;
+    const { data, error } = await session.supabase.from("messaging_campaigns").update(values).eq("id", id).eq("status", "draft").select("id").single();
+    if (error) throw error;
+    return NextResponse.json(data);
   } catch (error) { return messagingError(error); }
 }
