@@ -29,7 +29,24 @@ export default function Home() {
   const [form, setForm] = useState<PreconferenceResponse>(emptyResponse);
   const [status, setStatus] = useState<"idle" | "submitting" | "error" | "done">("idle");
   const [error, setError] = useState("");
-  const update = <K extends keyof PreconferenceResponse>(key: K, value: PreconferenceResponse[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const [activitySessionId, setActivitySessionId] = useState("");
+  useEffect(() => {
+    let sessionId = window.localStorage.getItem("preconference-survey-session");
+    if (!sessionId) {
+      sessionId = window.crypto.randomUUID();
+      window.localStorage.setItem("preconference-survey-session", sessionId);
+    }
+    setActivitySessionId(sessionId);
+    void fetch("/api/surveys/preconference/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId, event: "visit" }), keepalive: true }).catch(() => {});
+  }, []);
+  const recordActivity = (event: "start" | "complete") => {
+    if (!activitySessionId) return;
+    void fetch("/api/surveys/preconference/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: activitySessionId, event }), keepalive: true }).catch(() => {});
+  };
+  const update = <K extends keyof PreconferenceResponse>(key: K, value: PreconferenceResponse[K]) => {
+    if (step === 0 && !form.full_name && !form.email && !form.phone && !form.premise && !form.zone && value !== "") recordActivity("start");
+    setForm((current) => ({ ...current, [key]: value }));
+  };
   const toggleArea = (area: string) => update("improvement_areas", form.improvement_areas.includes(area) ? form.improvement_areas.filter((item) => item !== area) : [...form.improvement_areas, area]);
 
   const stepTitles = ["Your details", "CEC 2026 experience", "Conference areas", "Help us improve", "Looking ahead"];
@@ -72,6 +89,7 @@ export default function Home() {
       const response = await fetch("/api/surveys/preconference", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "We couldn't save your response.");
+      recordActivity("complete");
       setStatus("done");
     } catch (e) { setError(e instanceof Error ? e.message : "Please try again."); setStatus("error"); }
   }
