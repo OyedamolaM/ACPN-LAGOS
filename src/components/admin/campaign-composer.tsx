@@ -9,6 +9,21 @@ type Campaign = { id: string; title: string; subject: string; body: string; emai
 const inputClass = "mt-2 block w-full rounded-xl border border-[#dfe6df] bg-white px-4 py-3 text-sm font-normal outline-none focus:border-[#126b4a]";
 const buttonClass = "rounded-lg bg-[#126b4a] px-5 py-3 text-sm font-bold text-white disabled:opacity-40";
 const channelName = (channel: Channel) => channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "SMS" : "Email";
+const gsmBasic = new Set(Array.from("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"));
+const gsmExtension = new Set(Array.from("^{}\\[~]|€\f"));
+function estimateSmsParts(message: string) {
+  let gsmUnits = 0;
+  let isGsm = true;
+  for (const character of message) {
+    if (gsmBasic.has(character)) gsmUnits += 1;
+    else if (gsmExtension.has(character)) gsmUnits += 2;
+    else { isGsm = false; break; }
+  }
+  const units = isGsm ? gsmUnits : message.length;
+  const singleLimit = isGsm ? 160 : 70;
+  const multipartLimit = isGsm ? 153 : 67;
+  return units <= singleLimit ? 1 : Math.ceil(units / multipartLimit);
+}
 function localInputValue(date = new Date(Date.now() + 60 * 60 * 1000)) {
   const local = new Date(date.getTime() + 60 * 60 * 1000);
   return local.toISOString().slice(0, 16);
@@ -36,6 +51,7 @@ export function CampaignComposer({ lists, zones, initialListId, campaign, regist
   const [dialog, setDialog] = useState<"schedule" | "image" | "button" | null>(null);
   const [schedule, setSchedule] = useState(localInputValue(campaign ? new Date(campaign.scheduled_at) : undefined));
   const [uploading, setUploading] = useState(false);
+  const smsParts = estimateSmsParts(`${body.replaceAll("{name}", "Member").replaceAll("{zone}", zone || "Your zone")}\nStop: https://acpnlag.org/messages/unsubscribe?token=00000000-0000-0000-0000-000000000000`);
 
   const payload = useCallback((scheduledAt: string) => {
     let parsedVariables: Record<string, string> = {};
@@ -112,7 +128,7 @@ export function CampaignComposer({ lists, zones, initialListId, campaign, regist
     <fieldset><legend className="text-sm font-semibold">Send by</legend><div className="mt-2 flex flex-wrap gap-4">{channels.map(channel => <label key={channel} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(channel)} onChange={event => setSelected(event.target.checked ? [...selected, channel] : selected.filter(item => item !== channel))}/>{channelName(channel)}</label>)}</div></fieldset>
     <label className="block text-sm font-semibold">Zone<select value={zone} onChange={event => setZone(event.target.value)} className={inputClass}><option value="">All zones</option>{zones.map(value => <option key={value}>{value}</option>)}</select></label>
     {selected.includes("email") && <label className="block text-sm font-semibold">Subject<input required maxLength={180} value={subject} onChange={event => setSubject(event.target.value)} className={inputClass}/></label>}
-    <div><div className="flex flex-wrap items-center gap-2"><label htmlFor="campaign-message" className="mr-auto text-sm font-semibold">Message</label>{selected.includes("email") && <><button type="button" onClick={() => setDialog("image")} className="rounded-lg border border-[#dfe6df] px-3 py-1.5 text-xs font-semibold">Add image</button><button type="button" onClick={() => setDialog("button")} className="rounded-lg border border-[#dfe6df] px-3 py-1.5 text-xs font-semibold">Add button</button></>}</div><textarea id="campaign-message" required rows={7} maxLength={3000} value={body} onChange={event => setBody(event.target.value)} className={inputClass}/>{bannerUrl && <div role="img" aria-label="Message image preview" className="mt-3 h-32 max-w-full rounded-xl border border-[#dfe6df] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${bannerUrl}")` }}/>}{ctaLabel && ctaUrl && <p className="mt-2 inline-flex rounded-lg bg-[#edf5ed] px-3 py-2 text-sm text-[#126b4a]">{ctaLabel}</p>}</div>
+    <div><div className="flex flex-wrap items-center gap-2"><label htmlFor="campaign-message" className="mr-auto text-sm font-semibold">Message</label>{selected.includes("email") && <><button type="button" onClick={() => setDialog("image")} className="rounded-lg border border-[#dfe6df] px-3 py-1.5 text-xs font-semibold">Add image</button><button type="button" onClick={() => setDialog("button")} className="rounded-lg border border-[#dfe6df] px-3 py-1.5 text-xs font-semibold">Add button</button></>}</div><textarea id="campaign-message" required rows={7} maxLength={3000} value={body} onChange={event => setBody(event.target.value)} className={inputClass}/>{selected.includes("sms") && <p className="mt-2 text-xs text-[#68756e]">Estimated: {smsParts} SMS {smsParts === 1 ? "part" : "parts"}{smsParts > 1 ? " · may cost more" : ""}. Estimate includes the opt-out link; personalized names can change it.</p>}{bannerUrl && <div role="img" aria-label="Message image preview" className="mt-3 h-32 max-w-full rounded-xl border border-[#dfe6df] bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${bannerUrl}")` }}/>}{ctaLabel && ctaUrl && <p className="mt-2 inline-flex rounded-lg bg-[#edf5ed] px-3 py-2 text-sm text-[#126b4a]">{ctaLabel}</p>}</div>
     {selected.includes("whatsapp") && <div className="space-y-3 rounded-xl bg-[#f7f8f4] p-4"><label className="block text-sm font-semibold">WhatsApp template name<input required value={template} maxLength={200} onChange={event => setTemplate(event.target.value)} className={inputClass}/></label><label className="block text-sm font-semibold">Template language<input required value={templateLanguage} maxLength={20} onChange={event => setTemplateLanguage(event.target.value)} className={inputClass}/></label><label className="block text-sm font-semibold">Template details<textarea rows={3} value={variables} onChange={event => setVariables(event.target.value)} className={inputClass}/></label></div>}
     <div className="flex flex-wrap gap-3 border-t border-[#edf0ed] pt-5"><button type="button" disabled={busy || saving || !contactListId} onClick={() => void finish(new Date().toISOString(), "sent")} className={buttonClass}>{busy ? "Sending…" : "Send now"}</button><button type="button" disabled={busy || saving || !contactListId} onClick={() => setDialog("schedule")} className="rounded-lg border border-[#126b4a] px-5 py-3 text-sm font-bold text-[#126b4a]">Schedule</button></div>
     {error && <p role="alert" className="rounded-xl bg-[#fff5f1] p-3 text-sm text-[#9f422e]">{error}</p>}

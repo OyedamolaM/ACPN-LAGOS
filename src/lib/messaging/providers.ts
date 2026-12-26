@@ -85,6 +85,7 @@ export async function termiiDelivery(id: string): Promise<"delivered" | "failed"
   if (!response.ok) return null;
   const reports = await response.json();
   const report = Array.isArray(reports) ? reports.find(row => String(row.message_id) === id) : null;
-  const status = String(report?.status ?? "").toLowerCase();
-  return status === "delivered" ? "delivered" : ["failed", "rejected", "undelivered", "expired"].includes(status) ? "failed" : null;
+  const status = String(report?.status ?? "").toLowerCase().replace(/[\s_-]/g, "");
+  if (status === "delivered") return "delivered";
+  return ["failed", "messagefailed", "rejected", "undelivered", "expired", "dndactive", "dndactiveonphonenumber"].includes(status) ? "failed" : null;
 }

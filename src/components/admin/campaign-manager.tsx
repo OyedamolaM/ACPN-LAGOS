@@ -15,9 +15,10 @@ import type { EmailStatus } from "@/lib/messaging/email-controls";
 type ContactList = { id: string; name: string; kind: "import" | "manual"; source_file: string; created_at: string; contact_count: number };
 type Campaign = { id: string; title: string; subject: string; body: string; email_banner_url: string; email_cta_label: string; email_cta_url: string; contact_list_id: string | null; channels: Channel[]; zone: string; scheduled_at: string; status: string; counts: Record<string, number>; whatsapp_template_name: string; whatsapp_template_language: string; whatsapp_variables: Record<string, string> };
 type Overview = { contacts: number; zones: string[]; lists: ContactList[]; campaigns: Campaign[]; providers: Record<Channel, boolean>; worker_last_seen: string | null; worker_ready: boolean; email_controls: EmailStatus | null };
-type Result = { id: string; full_name: string; channel: Channel; destination: string; status: string; error: string | null };
+type Result = { id: string; full_name: string; channel: Channel; destination: string; status: string; error: string | null; updated_at: string };
 const buttonClass = "rounded-lg bg-[#126b4a] px-5 py-3 text-sm font-bold text-white disabled:opacity-40";
 const channelName = (channel: Channel) => channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "SMS" : "Email";
+const resultStatus: Record<string, string> = { accepted: "Sent · awaiting delivery", delivered: "Delivered", failed: "Not delivered", review: "Checking", pending: "Waiting to send", sending: "Sending", suppressed: "Not sent", cancelled: "Cancelled" };
 const dateText = (value: string) => new Date(value).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" });
 
 export function CampaignManager() {
@@ -58,6 +59,20 @@ export function CampaignManager() {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load sending results."); }
     finally { setBusy(false); }
   }
+  const resultCampaignId = results?.campaign.id;
+  const resultPage = results?.page;
+  useEffect(() => {
+    if (!resultCampaignId || resultPage === undefined) return;
+    let active = true;
+    const refreshResults = async () => {
+      try {
+        const data = await messagingApi(`/results?id=${resultCampaignId}&page=${resultPage}`);
+        if (active) setResults(current => current?.campaign.id === resultCampaignId && current.page === resultPage ? { ...current, rows: data.results, hasMore: data.hasMore } : current);
+      } catch { /* Keep the latest visible results if a refresh is temporarily unavailable. */ }
+    };
+    const timer = setInterval(() => void refreshResults(), 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [resultCampaignId, resultPage]);
   async function openList(list: ContactList, page = 0) {
     setBusy(true); setError("");
     try { const data = await messagingApi(`/list-contacts?list_id=${list.id}&page=${page}`); setListView({ list, contacts: data.contacts, page, hasMore: data.hasMore }); }
@@ -94,7 +109,7 @@ export function CampaignManager() {
     {modal === "campaign" && <Modal title={editingCampaign ? "Edit message" : "New message"} onClose={() => { if (composerClose.current) composerClose.current(); else { setModal(null); setEditingCampaign(null); } }} wide><CampaignComposer lists={overview?.lists ?? []} zones={overview?.zones ?? []} initialListId={selectedList} campaign={editingCampaign} registerClose={registerComposerClose} onSaved={message => { setModal(null); setEditingCampaign(null); setNotice(message); reload(); }}/></Modal>}
     {modal === "settings" && <Modal title="Email settings" onClose={() => setModal(null)} wide>{overview?.email_controls && <EmailControls status={overview.email_controls} onChanged={reload}/>}</Modal>}
     {listView && <Modal title={listView.list.name} onClose={() => setListView(null)} wide><p className="mb-4 text-sm text-[#68756e]">{listView.list.contact_count} people</p><div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr>{["Name", "Email", "Phone", "Zone", "Can receive"].map(label => <th key={label} className="border-b p-2">{label}</th>)}</tr></thead><tbody>{listView.contacts.map(person => <tr key={person.id} className="border-b border-[#edf0ed]"><td className="p-2">{person.full_name}</td><td className="p-2">{person.email || "—"}</td><td className="p-2"><PhoneEditor id={person.id} phone={person.phone} onSaved={phone => setListView(current => current ? { ...current, contacts: current.contacts.map(row => row.id === person.id ? { ...row, phone } : row) } : current)}/></td><td className="p-2">{person.zone || "—"}</td><td className="p-2">{person.channels.length ? person.channels.map(channelName).join(", ") : "None selected"}</td></tr>)}</tbody></table></div><p className="mt-3 text-xs text-[#68756e]">If a channel is missing, create a new list with Import and select the channels people agreed to receive.</p><div className="mt-4 flex justify-between"><button disabled={busy || listView.page === 0} onClick={() => void openList(listView.list, listView.page - 1)} className="text-sm underline disabled:opacity-40">Previous</button><button disabled={busy || !listView.hasMore} onClick={() => void openList(listView.list, listView.page + 1)} className="text-sm underline disabled:opacity-40">Next</button></div></Modal>}
-    {results && <Modal title={"Results: " + results.campaign.title} onClose={() => setResults(null)} wide><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr>{["Name", "Channel", "Contact", "Status"].map(label => <th key={label} className="border-b p-2">{label}</th>)}</tr></thead><tbody>{results.rows.map(row => <tr key={row.id} className="border-b border-[#edf0ed]"><td className="p-2">{row.full_name}</td><td className="p-2">{channelName(row.channel)}</td><td className="p-2">{row.destination}</td><td className="p-2 capitalize">{row.status === "review" ? "Checking" : row.status}</td></tr>)}</tbody></table></div><div className="mt-4 flex justify-between"><button disabled={busy || results.page === 0} onClick={() => void inspect(results.campaign, results.page - 1)} className="text-sm underline disabled:opacity-40">Previous</button><button disabled={busy || !results.hasMore} onClick={() => void inspect(results.campaign, results.page + 1)} className="text-sm underline disabled:opacity-40">Next</button></div></Modal>}
+    {results && <Modal title={"Results: " + results.campaign.title} onClose={() => setResults(null)} wide><p className="mb-3 text-xs text-[#68756e]">Delivery status refreshes automatically.</p><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr>{["Name", "Channel", "Contact", "Status"].map(label => <th key={label} className="border-b p-2">{label}</th>)}</tr></thead><tbody>{results.rows.map(row => <tr key={row.id} className="border-b border-[#edf0ed]"><td className="p-2">{row.full_name}</td><td className="p-2">{channelName(row.channel)}</td><td className="p-2">{row.destination}</td><td className="p-2"><span>{resultStatus[row.status] ?? row.status}</span>{row.error && <span className="mt-1 block text-xs text-[#68756e]">{row.error}</span>}</td></tr>)}</tbody></table></div><div className="mt-4 flex justify-between"><button disabled={busy || results.page === 0} onClick={() => void inspect(results.campaign, results.page - 1)} className="text-sm underline disabled:opacity-40">Previous</button><button disabled={busy || !results.hasMore} onClick={() => void inspect(results.campaign, results.page + 1)} className="text-sm underline disabled:opacity-40">Next</button></div></Modal>}
     {rescheduleCampaign && <Modal title="Change scheduled time" onClose={() => setRescheduleCampaign(null)}><RescheduleForm campaign={rescheduleCampaign} onSaved={() => { setRescheduleCampaign(null); setNotice("Scheduled time updated."); reload(); }}/></Modal>}
   </div></main>;
 }
