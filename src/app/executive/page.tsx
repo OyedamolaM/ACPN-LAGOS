@@ -22,6 +22,11 @@ export default async function ExecutiveHomePage() {
         <h1 className="mt-2 text-3xl font-extrabold">Executive view</h1>
         <p className="mt-2 text-sm leading-6 text-[#68756e]">Use your assigned executive tools while staying signed in to the same member account.</p>
         <section className="mt-6 rounded-3xl border border-[#e4e9e1] bg-white p-6">
+          <h2 className="text-lg font-extrabold">Membership statistics</h2>
+          <p className="mt-2 text-sm leading-6 text-[#68756e]">View paid, owing and suspended totals, with breakdowns by zone, LGA and LCDA.</p>
+          <Link href="/executive/statistics" className="mt-4 inline-flex rounded-lg bg-[#126b4a] px-5 py-3 text-sm font-bold text-white">View statistics</Link>
+        </section>
+        <section className="mt-4 rounded-3xl border border-[#e4e9e1] bg-white p-6">
           <h2 className="text-lg font-extrabold">State dues and zonal leader applications</h2>
           <p className="mt-2 text-sm leading-6 text-[#68756e]">Review zonal leader applications and view state dues collections.</p>
           <Link href="/executive/dues" className="mt-4 inline-flex rounded-full bg-[#126b4a] px-5 py-3 text-sm font-bold text-white">Open executive oversight</Link>
