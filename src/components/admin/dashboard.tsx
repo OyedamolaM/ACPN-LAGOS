@@ -101,7 +101,7 @@ export function AdminDashboard({ email }: { email:string }) {
                 <thead className="bg-[#f8faf7] text-xs uppercase tracking-wide text-[#849087]"><tr>{["Respondent","Submitted","Overall","Content","Attend again","Improvement areas"].map(h=><th key={h} className="px-5 py-3">{h}</th>)}</tr></thead>
                 <tbody>{data.responses.map(r=>(
                   <tr key={r.id} onClick={()=>setSelected(r)} className="cursor-pointer border-t border-[#eef0ec] hover:bg-[#fbfcfa]">
-                    <td className="px-5 py-4">{r.full_name || "Earlier response"}</td>
+                    <td className="px-5 py-4"><span className="block max-w-[16rem] whitespace-normal wrap-anywhere">{r.full_name || "Earlier response"}</span></td>
                     <td className="px-5 py-4">{new Date(r.submitted_at).toLocaleString()}</td>
                     <td className="px-5 py-4 font-bold text-[#126b4a]">{r.overall_rating} / 5</td>
                     <td className="px-5 py-4">{r.content_rating} / 5</td>

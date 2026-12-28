@@ -6,7 +6,7 @@ export function getPaystackSecret() {
   return secret;
 }
 
-export async function initializePaystackTransaction(input: { email: string; amount: number; reference: string; callbackUrl: string; paymentId: string }) {
+export async function initializePaystackTransaction(input: { email: string; amount: number; reference: string; callbackUrl: string; paymentId: string; split?: object }) {
   const response = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
     cache: "no-store",
@@ -16,6 +16,7 @@ export async function initializePaystackTransaction(input: { email: string; amou
       amount: input.amount,
       currency: "NGN",
       reference: input.reference,
+      split: input.split,
       callback_url: input.callbackUrl,
       metadata: { payment_id: input.paymentId, dues_payment_id: input.paymentId, source: "acpn_lagos_member_portal" },
     }),

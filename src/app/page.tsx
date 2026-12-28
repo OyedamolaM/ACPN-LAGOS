@@ -82,7 +82,7 @@ export default async function HomePage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-16">
-        <Heading title="Continuing Education CConference 2026" href="/events/cec-2026" more="View the full event and gallery" />
+        <Heading title="Continuing Education Conference 2026" href="/events/cec-2026" more="View the full event and gallery" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{gallery.slice(0, 4).map((g) => <img key={g.src} src={g.src} alt={g.alt} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover object-top" />)}</div>
       </section>
     </Site>

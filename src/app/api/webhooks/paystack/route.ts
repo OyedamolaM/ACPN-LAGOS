@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     if (event.data.status !== "success" || !event.data.id || !event.data.amount || !event.data.currency) return NextResponse.json({ received: true });
     const admin = createSupabaseServiceClient();
     const { data: eventPayment } = await admin.from("member_event_payments").select("id").eq("provider_reference",event.data.reference).maybeSingle();
-    const rpc=eventPayment?"confirm_paystack_member_event_payment":"confirm_paystack_dues_payment";
+    const rpc=event.data.reference.startsWith("ACPNL-")?"confirm_levy_payment":eventPayment?"confirm_paystack_member_event_payment":"confirm_paystack_dues_payment";
     const { error } = await admin.rpc(rpc, { provider_ref: event.data.reference, provider_txn: String(event.data.id), verified_amount: event.data.amount, verified_currency: event.data.currency });
     if (error) return NextResponse.json({ error: "Payment confirmation failed." }, { status: 500 });
     return NextResponse.json({ received: true });

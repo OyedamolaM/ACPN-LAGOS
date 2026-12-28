@@ -6,19 +6,19 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const require=createRequire(import.meta.url);
 function setup(result, props = {}, component = 'join'){
-  let cursor=0;const states=[];const calls=[];const exports={};
+  let cursor=0;const states=[];const calls=[];const routes=[];const exports={};
   const source=ts.transpileModule(readFileSync(new URL(`../src/components/member/${component === 'login' ? 'member-auth-form' : 'member-activation-form'}.tsx`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-  vm.runInNewContext(source,{exports,fetch:async(_url,options)=>{calls.push(JSON.parse(options.body));return {ok:true,json:async()=>result};},require(name){
+  vm.runInNewContext(source,{exports,fetch:async(_url,options)=>{calls.push(JSON.parse(options.body));return {ok:!result.error,json:async()=>result};},require(name){
     if(name==='react')return {useEffect(){},useState(initial){const index=cursor++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return [states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];}};
     if(name==='next/link')return ()=>null;
     if(name==='@/components/acpn-logo')return {AcpnLogo:()=>null};
-    if(name==='next/navigation')return {useRouter:()=>({push(){},replace(){},refresh(){}})};
+    if(name==='next/navigation')return {useRouter:()=>({push(route){routes.push(route);},replace(route){routes.push(route);},refresh(){}})};
     if(name==='@/components/password-input')return {PasswordInput:()=>null};
     if(name==='@/lib/supabase/browser')return {createSupabaseBrowserClient:()=>({})};
     if(name==='@/lib/member-profile-completion')return {isMemberProfileComplete:()=>false};
     return require(name);
   }});
-  return {calls,render(){cursor=0;return component === 'login' ? exports.MemberAuthForm(props) : exports.MemberActivationForm({initialIdentifier:'PCN123',...props});}};
+  return {calls,routes,render(){cursor=0;return component === 'login' ? exports.MemberAuthForm(props) : exports.MemberActivationForm({initialIdentifier:'PCN123',...props});}};
 }
 function nodes(node){if(node==null||typeof node==='boolean')return [];if(Array.isArray(node))return node.flatMap(nodes);if(typeof node!=='object')return [];return [node,...nodes(node.props?.children)];}
 function text(node){if(node==null||typeof node==='boolean')return '';if(Array.isArray(node))return node.map(text).join('');return typeof node==='object'?text(node.props?.children):String(node);}
@@ -62,4 +62,25 @@ test('registration defaults to PCN with email and phone alternatives in order',(
   const app=setup({}, {initialIdentifier:''});const tree=app.render();
   const tabs=nodes(tree).filter(node=>node.type==='button'&&typeof node.props['aria-pressed']==='boolean');
   assert.deepEqual(tabs.map(text),['PCN','Email','Phone']);assert.equal(tabs[0].props['aria-pressed'],true);
+});
+
+test('incorrect or missing sign-in details stay on sign-in and offer other identifiers',async()=>{
+  for(const reason of ['not_found','incorrect','unfinished']){
+    const app=setup({error:reason==='unfinished'?'Your registration is not complete.':'The sign-in details are incorrect.',reason}, {}, 'login');
+    let tree=app.render();await nodes(tree).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});
+    tree=app.render();assert.equal(app.routes.length,0);assert.match(text(tree),/Try email address/);assert.match(text(tree),/Try phone number/);
+    assert.equal(nodes(tree).find(node=>node.props?.role==='alert')!==undefined,true);
+    assert.equal(text(tree).includes('Complete your registration'),reason==='unfinished');
+    nodes(tree).find(node=>node.type==='button'&&text(node)==='Try email address').props.onClick();tree=app.render();
+    assert.equal(nodes(tree).find(node=>node.type==='input').props.type,'email');
+    assert.equal(app.calls.length,1);assert.equal(app.routes.length,0);
+  }
+});
+test('register afresh is suggested after PCN, email and phone all fail to match',async()=>{
+  const app=setup({error:'No account matched those details.',reason:'not_found'}, {}, 'login');
+  for(const option of ['PCN','Email','Phone']) {
+    let tree=app.render();nodes(tree).find(node=>node.type==='button'&&text(node)===option).props.onClick();tree=app.render();
+    await nodes(tree).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});
+  }
+  const tree=app.render();assert.match(text(tree),/Still no match\? Register afresh/);assert.equal(app.routes.length,0);
 });

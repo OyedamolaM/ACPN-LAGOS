@@ -6,11 +6,11 @@ import { provisionRosterAccounts } from "@/lib/member-roster-activation";
 
 const rosterRow = z.object({
   pcn_number: z.string().trim().min(1).max(40),
-  full_name: z.string().trim().min(1).max(250),
-  email: z.string().trim().max(254).default(""),
-  phone: z.string().trim().max(30).default(""),
-  zone: z.string().trim().max(120).default(""),
-  premise_name: z.string().trim().max(200).default(""),
+  full_name: z.string().trim().min(1),
+  email: z.string().trim().max(1000).default(""),
+  phone: z.string().trim().max(500).default(""),
+  zone: z.string().trim().max(500).default(""),
+  premise_name: z.string().trim().max(5000).default(""),
 });
 
 export async function POST(request: Request) {

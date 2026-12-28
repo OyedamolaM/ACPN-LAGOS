@@ -109,7 +109,7 @@ export function MemberProfileForm({ userId, email, initialProfile }: { userId: s
     } finally { setBusy(false); }
   }
 
-  const textInput = (key: keyof EditableProfile, label: string, type: string, max: number, required = false) => <label key={key} className="block text-sm font-semibold">{label}{required && <span className="ml-1 text-[#c75238]">*</span>}<input required={required} type={type} min={key === "graduation_year" ? 1950 : undefined} max={key === "graduation_year" ? 2100 : undefined} step={type === "number" ? 1 : undefined} maxLength={max} value={String(form[key] ?? "")} onChange={event => update(key, event.target.value)} className="mt-2 block w-full rounded-xl border border-[#dfe6df] bg-white px-4 py-3 font-normal outline-none focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label>;
+  const textInput = (key: keyof EditableProfile, label: string, type: string, max: number | undefined, required = false) => <label key={key} className="block text-sm font-semibold">{label}{required && <span className="ml-1 text-[#c75238]">*</span>}<input required={required} type={type} min={key === "graduation_year" ? 1950 : undefined} max={key === "graduation_year" ? 2100 : undefined} step={type === "number" ? 1 : undefined} maxLength={max} value={String(form[key] ?? "")} onChange={event => update(key, event.target.value)} className="mt-2 block w-full rounded-xl border border-[#dfe6df] bg-white px-4 py-3 font-normal outline-none focus:border-[#65a180] focus:ring-2 focus:ring-[#e5f0e5]"/></label>;
 
   return <main className="min-h-screen bg-[#f7f8f4] px-4 py-8 sm:px-8"><div className="mx-auto max-w-3xl">
     <Link href="/member" className="inline-flex items-center gap-2 text-sm font-semibold text-[#126b4a]"><ArrowLeft size={16}/> Member home</Link>
@@ -121,9 +121,9 @@ export function MemberProfileForm({ userId, email, initialProfile }: { userId: s
       <fieldset hidden={step!==0} disabled={busy || step!==0} className="mt-5 min-w-0">
         <legend className="sr-only">Personal and education details</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          {textInput("first_name","First name","text",100,true)}
-          {textInput("surname","Surname","text",100,true)}
-          {textInput("middle_names","Middle names (optional)","text",150)}
+          {textInput("first_name","First name","text",undefined,true)}
+          {textInput("surname","Surname","text",undefined,true)}
+          {textInput("middle_names","Middle names (optional)","text",undefined)}
           {textInput("pcn_number","PCN registration number","text",40,true)}
           {textInput("whatsapp_phone","WhatsApp number","tel",30,true)}
           <label className="block text-sm font-semibold">Member class<span className="ml-1 text-[#c75238]">*</span><select required value={form.member_class} onChange={event=>update("member_class",event.target.value)} className="mt-2 block w-full rounded-xl border border-[#dfe6df] bg-white px-4 py-3 font-normal"><option value="">Select</option><option value="Regular">Regular</option><option value="MAW">MAW</option><option value="FPSN">FPSN</option><option value="DCPharm">DCPharm</option></select></label>

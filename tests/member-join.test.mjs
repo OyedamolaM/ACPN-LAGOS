@@ -84,7 +84,7 @@ test('fresh signup callback requires verified email and sends user to password s
 });
 
 
-test('member sign-in guides unfinished accounts to setup and preserves established password failures',async()=>{
+test('member sign-in explains unfinished registrations without redirecting password failures',async()=>{
   for(const pending of [true,false]) {
     const {POST}=load('src/app/api/member/login/route.ts',{
       '@supabase/ssr':{createServerClient:()=>({auth:{signInWithPassword:async()=>({error:{code:'invalid_credentials'}})}})},
@@ -99,7 +99,7 @@ test('member sign-in guides unfinished accounts to setup and preserves establish
     });
     // The environment must include the public connection settings for this route.
     const response=await POST(new Request(`${origin}/api/member/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:'member@example.com',password:'wrong-password'})}));
-    assert.equal(response.status,401);assert.equal((await response.json()).next,pending?'setup':undefined);
+    assert.equal(response.status,401);const result=await response.json();assert.equal(result.reason,pending?'unfinished':'incorrect');assert.equal(result.next,undefined);
   }
 });
 

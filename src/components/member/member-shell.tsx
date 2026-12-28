@@ -8,7 +8,7 @@ import { AcpnLogo } from "@/components/acpn-logo";
 const groups = [
   ["Overview", [["/member", "Dashboard", Home], ["/member/profile", "My profile", UserRound], ["/member/id", "Digital ID", IdCard]]],
   ["Membership", [["/member/dues", "Dues and payments", CreditCard], ["/member/pharmacies", "Pharmacies", Building2], ["/member/programmes", "Programmes", GraduationCap]]],
-  ["Community", [["/member/events", "Meetings", CalendarDays], ["/member/directory", "Directory", Users], ["/member/marketplace", "Marketplace", Store], ["/member/jobs", "Jobs", Briefcase]]],
+  ["Community", [["/member/events", "Meetings", CalendarDays], ["/member/directory", "Directory", Users], ["/member/members-directory", "Find a pharmacy", Store], ["/member/marketplace", "Marketplace", Store], ["/member/jobs", "Jobs", Briefcase]]],
   ["Help", [["/member/support", "Support", LifeBuoy], ["/member/security", "Security", Shield]]],
 ] as const;
 const bare = ["login", "register", "activate", "mfa", "reset-password", "change-password", "meetings"];

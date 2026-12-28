@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         if (result.error) throw result.error;
         data = result.data;
       }
-      if (typeof data !== "string" || !data) return NextResponse.json({ error: "Continue with account setup using your email, PCN or phone number.", next: "setup" }, { status: 401 });
+      if (typeof data !== "string" || !data) return NextResponse.json({ error: "We couldn't find an account with those details. Check what you entered or try another option.", reason: "not_found" }, { status: 401 });
       email = data;
     } catch {
       return NextResponse.json({ error: "Sign in is temporarily unavailable. Please try again." }, { status: 503 });
@@ -65,18 +65,18 @@ export async function POST(request: Request) {
   });
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    // Wrong passwords on established accounts remain password failures. Only
-    // missing accounts and unfinished applications are guided into signup.
+    // Explain failures on the sign-in screen; never redirect a failed attempt
+    // into registration automatically.
     try {
       const service = createSupabaseServiceClient();
       const { data: profiles, error: profileError } = await service.from("member_profiles").select("user_id").eq("account_email", email).limit(2);
-      if (!profileError && profiles?.length === 0) return NextResponse.json({ error: "Continue with account setup.", next: "setup" }, { status: 401 });
+      if (!profileError && profiles?.length === 0) return NextResponse.json({ error: "We couldn't find an account with those details. Check what you entered or try another option.", reason: "not_found" }, { status: 401 });
       if (!profileError && profiles?.length === 1) {
         const { data, error: userError } = await service.auth.admin.getUserById(profiles[0].user_id);
-        if (!userError && (data.user?.app_metadata.member_signup_pending === true || data.user?.app_metadata.roster_activation_pending === true)) return NextResponse.json({ error: "Finish setting up your account.", next: "setup" }, { status: 401 });
+        if (!userError && (data.user?.app_metadata.member_signup_pending === true || data.user?.app_metadata.roster_activation_pending === true)) return NextResponse.json({ error: "Your registration is not complete. Check your details, try another option, or continue your registration below.", reason: "unfinished" }, { status: 401 });
       }
     } catch { /* Keep the ordinary sign-in failure if setup cannot be checked. */ }
-    return NextResponse.json({ error: "We couldn't sign you in. Check your password or continue with account setup below." }, { status: 401 });
+    return NextResponse.json({ error: "The sign-in details are incorrect. Check your details and password, or try another option.", reason: "incorrect" }, { status: 401 });
   }
   await createSupabaseServiceClient().rpc("member_login_rate_limit", {
     target_key: rateKey, max_attempts: 8, window_seconds: 900, block_seconds: 900, clear_after_success: true,

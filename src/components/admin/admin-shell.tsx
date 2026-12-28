@@ -7,7 +7,7 @@ import { Activity, Building2, CalendarDays, ChartNoAxesCombined, ClipboardList, 
 import { PortalViewSwitcher } from "@/components/portal-view-switcher";
 
 const groups = [
-  { label: "Overview", items: [{ label: "Feedback overview", href: "/admin", icon: LayoutDashboard }, { label: "Experience ratings", href: "/admin/ratings", icon: ChartNoAxesCombined }, { label: "Feedback intelligence", href: "/admin/ai-feedback", icon: Activity }] },
+  { label: "Overview", items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard }, { label: "Activity log", href: "/admin/activity", icon: Activity }, { label: "Survey feedback", href: "/admin/feedback", icon: ClipboardList }, { label: "Experience ratings", href: "/admin/ratings", icon: ChartNoAxesCombined }, { label: "Feedback intelligence", href: "/admin/ai-feedback", icon: Activity }] },
   { label: "Membership", items: [
     { label: "Member statistics", href: "/admin/statistics", icon: ChartNoAxesCombined },
     { label: "Member applications", href: "/admin/members", icon: Users },
@@ -26,7 +26,7 @@ const groups = [
   ] },
   { label: "Events & reporting", items: [
     { label: "Meetings", href: "/admin/meetings", icon: CalendarDays },
-    { label: "Event surveys", href: "/admin/events", icon: ClipboardList },
+    { label: "Events & CPD", href: "/admin/events", icon: CalendarDays },
     { label: "Schemes & programmes", href: "/admin/programmes", icon: Activity },
     { label: "Improvement tracker", href: "/admin/tasks", icon: ClipboardList },
     { label: "Partner report", href: "/admin/partners", icon: Handshake },

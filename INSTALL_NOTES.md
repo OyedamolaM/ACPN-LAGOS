@@ -1,23 +1,16 @@
-# ACPN fixes: how to install
+# ui-redesign corrections
 
-This zip holds only new and changed files. Do not replace your project with it.
+Built against your ui-redesign zip. Extract into the project root and replace matching files.
+Production build passes. 7 messaging tests pass.
 
-1. Back up your project and database. Work on a test copy first.
-2. Extract into the project root and allow matching files to be replaced.
-   If you edited any of those files since sending the update zip, compare before replacing.
-3. Run the new migrations in supabase/migrations in filename order (20270402 to 20270407).
-4. Set PAYSTACK_SECRET_KEY (test key first) and SUPABASE_SERVICE_ROLE_KEY on the server only.
-5. Run a full build.
-6. Test: repeat payment, superintendent request with evidence, new pharmacy, bank account setup
-   and approval, branch linking, members directory, error report, popups on a phone.
+Database: run migrations 20270325 to 20270408 that are not yet applied, in filename order.
+All ran on an empty in-memory database with stand-in auth/storage; 20270302 (older) stops there
+only because it needs an existing admin. Test on a copy of your real data first.
 
-## Not included
-Payments to subaccounts, multi-split, monthly zonal billing, separate signup approval queues,
-imported payment records, unassigned branches, admin payment/member actions and activity log,
-rest of the dashboards and sidebar cleanup, superintendent email/text alerts, Excel import failure.
+Server env: SUPABASE_SERVICE_ROLE_KEY and PAYSTACK_SECRET_KEY (test key first).
 
-Payments do NOT go to the new subaccounts yet.
-
-## Check
-The repeat-payment block assumes every dues payment includes state dues.
-Only a syntax check has been run.
+Payments: annual and monthly dues now split to subaccounts. Online checkout is REFUSED until every
+account needed is set up and approved (national, lagos, the zone; building falls back to lagos).
+Set these up before deploying. Lagos pays the Paystack fee when included, otherwise the largest share.
+Keep the existing Paystack webhook URL. Event payments are unchanged.
+Manual transfer and POS payments are not split.

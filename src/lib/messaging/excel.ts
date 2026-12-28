@@ -21,7 +21,7 @@ export async function parseMemberWorkbook(buffer: Buffer) {
   const sheet = await readSheet(buffer, 1);
   if (sheet.length < 2 || sheet.length > 10001 || sheet.some(row => row.length > 50)) throw new Error("The first sheet must contain a header row and 1–10,000 member rows, with at most 50 columns.");
   const headers = sheet[0].map((value, i) => String(value ?? "").trim() || `Column ${i + 1}`);
-  const rows = sheet.slice(1).map(row => headers.map((_, i) => String(row[i] ?? "").trim().slice(0, 500)));
+  const rows = sheet.slice(1).map(row => headers.map((_, i) => String(row[i] ?? "").trim()));
   if (JSON.stringify({ headers, rows }).length > 3_000_000) throw new Error("Member data exceeds the import preview limit. Remove unrelated columns or split the workbook.");
   return { headers, rows };
 }
