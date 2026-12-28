@@ -1,4 +1,5 @@
 "use client";
+import { PendingApprovals } from "@/components/admin/pending-approvals";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Activity, Check, ChevronDown, Download, Filter, Search, Sparkles, Users, X } from "lucide-react";
@@ -60,6 +61,7 @@ export function AdminDashboard({ email }: { email:string }) {
           <h1 className="mt-1 text-3xl font-extrabold">Feedback overview</h1>
           <p className="mt-1 text-sm text-[#68756e]">Response reporting · {email}</p>
         </header>
+        <PendingApprovals/>
 
         {error&&<div className="mt-7 rounded-2xl border border-[#f0d1c7] bg-white p-5 text-sm text-[#9f422e]">{error}<button onClick={()=>void load()} className="ml-3 underline">Retry</button></div>}
 

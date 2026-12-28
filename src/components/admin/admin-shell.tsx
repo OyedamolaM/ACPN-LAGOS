@@ -11,12 +11,14 @@ const groups = [
   { label: "Membership", items: [
     { label: "Member statistics", href: "/admin/statistics", icon: ChartNoAxesCombined },
     { label: "Member applications", href: "/admin/members", icon: Users },
+    { label: "Members directory", href: "/admin/members-directory", icon: Users },
     { label: "Dues & payments", href: "/admin/dues", icon: CreditCard },
     { label: "Pharmacies", href: "/admin/pharmacies", icon: Store },
     { label: "Premises reports", href: "/admin/premises-reports", icon: Building2 },
   ] },
   { label: "Engagement", items: [
     { label: "News & notices", href: "/admin/announcements", icon: Newspaper },
+    { label: "Product approvals", href: "/admin/marketplace", icon: Newspaper },
     { label: "Member campaigns", href: "/admin/messages", icon: Mail },
     { label: "Birthdays", href: "/admin/birthdays", icon: Gift },
     { label: "Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
