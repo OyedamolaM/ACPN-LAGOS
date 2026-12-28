@@ -26,7 +26,7 @@ A responsive Next.js App Router application for ACPN Lagos conference surveys an
 
 ### Member
 
-- `/member/login`, `/member/register`, `/member/profile`, `/member/dues`
+- `/member/login`, `/member/register`, `/member/activate`, `/member/profile`, `/member/dues`
 - `/member/directory`, `/member/programmes`, `/member/pharmacies`
 - /member/support - private member support tickets and replies.
 - `/member/events`, `/member/jobs`
@@ -57,9 +57,36 @@ For messaging, `/admin/messages` supports member-list import and campaign schedu
 
 The active schema and security policies live in the migrations. Keep Supabase service-role and provider API keys in server-only environment variables.
 
+## Migration versions after merging main
+
+The incoming messaging/funnel migrations had version collisions with the member migrations on this branch. The member versions remain unchanged; only the incoming files were renamed, with unchanged SQL:
+
+| Original main filename | Filename on this branch |
+| --- | --- |
+| `20270213000000_campaign_email_design.sql` | `20270213000001_campaign_email_design.sql` |
+| `20270214000000_campaign_banner_storage.sql` | `20270214000001_campaign_banner_storage.sql` |
+| `20270215000000_campaign_email_insert_grants.sql` | `20270215000001_campaign_email_insert_grants.sql` |
+| `20270215000000_preconference_funnel.sql` | `20270215000002_preconference_funnel.sql` |
+| `20270216000000_messaging_contact_lists.sql` | `20270216000001_messaging_contact_lists.sql` |
+| `20270217000000_message_edit_and_reschedule.sql` | `20270217000001_message_edit_and_reschedule.sql` |
+| `20270218000000_campaign_list_update_grant.sql` | `20270218000001_campaign_list_update_grant.sql` |
+| `20270219000000_messaging_sms_costs.sql` | `20270219000001_messaging_sms_costs.sql` |
+
+For a database that already ran this branch's member migrations, apply the newly versioned incoming files that are still pending. For a database that previously ran the main-only migrations under their original versions, reconcile the actual schema and migration history before a CLI push; do not blindly rerun historical migrations. No remote migration history was changed by this merge.
+
+## Imported member activation setup
+
+- Apply the member profiles/roster-claims migrations and `20270321000000_member_login_rate_limits.sql` plus `20270322000000_force_first_login_password_change.sql` before importing accounts.
+- Configure server-only `SUPABASE_SERVICE_ROLE_KEY`, and the public Supabase URL/anon key.
+- In Supabase Auth URL Configuration, allow `https://YOUR-DOMAIN/member/activate/confirm` and `https://YOUR-DOMAIN/member/reset-password/confirm`, plus the matching `http://localhost:3000` URLs for local testing. Set the Site URL to the deployed application origin.
+- Member sign-in links to `/member/reset-password`. Email, PCN and phone lookup sends established accounts a Supabase recovery email, unfinished new applicants a verification link, and imported unactivated accounts through roster activation. Missing matches offer alternative identifiers and signup. Resetting a password does not approve membership, grant a role, or remove MFA factors. Keep the recovery email template's Supabase confirmation link. After password reset the user signs in again.
+- Configure production Auth email delivery/SMTP. The activation flow uses Supabase Auth's default magic-link email and PKCE cookies; keep its confirmation link in the email template. The member must open the link in the same browser that requested it.
+- Test one new imported member through import, activation email, password selection, profile completion, sign out and password login before bulk rollout. Reimporting the roster is safe for existing passwords. No real emails are sent by the automated tests.
+- `AUTHENTICATOR_REQUIRED=false` skips the optional authenticator requirement; it does not skip roster-email verification, password setup or administrator-role checks.
+
 ## Current integration limits and launch checklist
 
-- Members can claim an unclaimed account from the imported 2026 paid-dues roster by PCN, set an email/password, confirm email and enter the portal without an admin activation step. If the roster has an email, it must match the email used for signup. Missing roster email can be added during claim. The roster is not an authoritative PCN directory; official PCN verification still needs an approved PCN data source or integration.
+- Roster import creates unconfirmed Auth accounts for unique working roster emails, using random undisclosed passwords. It preserves existing accounts and passwords and sends no email during import. Join at `/member/register` or `/member/activate` using email, PCN or phone. A unique imported record uses its registered email for activation; shared phone matches require another identifier. If no record exists or its email is missing/shared, the applicant may provide their own email, verify it, choose a password and complete the two-step member/pharmacy profile. A new email never overwrites the roster or automatically claims its PCN: the application goes through administrator review. Draft PCN/phone metadata only prefills the form and grants no ownership or role. Existing accounts keep their passwords. Unfinished signup attempts at member sign-in lead back to setup; ordinary incorrect passwords remain sign-in failures. Older imports are provisioned on demand. The roster is not an authoritative PCN directory; official PCN verification still needs an approved source.
 - PSNPay has no integration specification or credentials in the workspace, so automated sync/reconciliation is not wired.
 - The Chairman's signature image still needs to be uploaded by an administrator in the live feature deployment. The membership and dues statistics page is available to administrators; active Executive-role access also requires migration `20270324000000_admin_signature_and_executive_statistics.sql`.
 - Event certificates can be printed/saved as PDF in the browser and verified by certificate number. They do not yet include an approved signature or QR graphic.

@@ -27,7 +27,7 @@ export function isMemberProfileComplete(profile: ProfileCompletionFields) {
     profile.first_name, profile.surname, profile.member_class, profile.gender, profile.date_of_birth, profile.graduation_year,
     profile.graduation_school, profile.pcn_number, profile.whatsapp_phone,
     profile.premise_name, profile.premise_address, profile.office_phone, profile.company_email,
-    profile.zone, profile.lga, profile.lcda, profile.practice_type, profile.practice_role,
+    profile.zone, profile.practice_type, profile.practice_role,
   ];
   return requiredText.every(value => value !== null && value !== undefined && String(value).trim() !== "")
     && profile.has_emblem !== null && profile.has_emblem !== undefined

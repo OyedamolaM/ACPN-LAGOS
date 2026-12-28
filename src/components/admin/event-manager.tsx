@@ -10,7 +10,7 @@ type Attendance={user_id:string;member_name:string;pcn_number:string;premise_nam
 type Draft={title:string;description:string;event_type:string;mode:string;venue:string;meeting_url:string;starts_at:string;ends_at:string;fee_amount_kobo:number;credit_points:number;registration_required:boolean;access_scope:string;access_value:string};
 const initial:Draft={title:"",description:"",event_type:"meeting",mode:"physical",venue:"",meeting_url:"",starts_at:"",ends_at:"",fee_amount_kobo:0,credit_points:0,registration_required:true,access_scope:"all_members",access_value:""};
 const pageSize=100;
-const memberClassOptions=["MAW","FPSN","DCPharm"].map(value=>({value,label:value}));
+const memberClassOptions=["Regular","MAW","FPSN","DCPharm"].map(value=>({value,label:value}));
 const practiceRoleOptions:{value:string;label:string}[]=[{value:"owner",label:"Pharmacy owner"},{value:"superintendent",label:"Superintendent"},{value:"pharmacist",label:"Pharmacist"},{value:"full_time_pharmacist",label:"Full-time pharmacist"},{value:"intern",label:"Intern"},{value:"staff",label:"Staff"},{value:"corporate",label:"Corporate"},{value:"other",label:"Other"}];
 function csvValue(input:unknown){let value=String(input??"");if(/^[\s\u0000-\u001f]*[=+\-@]/.test(value))value="'"+value;return `"${value.replaceAll('"','""')}"`;}
 function lagosTimestamp(value:string){return value?new Date(`${value}:00+01:00`).toISOString():"";}

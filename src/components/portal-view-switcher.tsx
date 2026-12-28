@@ -23,7 +23,7 @@ export function PortalViewSwitcher({ current, isExecutive, isAdmin }: {
       {views.map((view) => view.id === current ? (
         <span key={view.id} aria-current="page" className="rounded-full bg-[#126b4a] px-3 py-2 text-xs font-bold text-white">{view.label}</span>
       ) : (
-        <Link key={view.id} href={view.href} className="rounded-full border border-[#dfe6df] px-3 py-2 text-xs font-semibold text-[#234336] hover:bg-[#f7f8f4]">{view.label}</Link>
+        <Link key={view.id} href={view.href} prefetch={false} className="rounded-full border border-[#dfe6df] px-3 py-2 text-xs font-semibold text-[#234336] hover:bg-[#f7f8f4]">{view.label}</Link>
       ))}
     </nav>
   );

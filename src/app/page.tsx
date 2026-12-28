@@ -63,10 +63,10 @@ export default async function HomePage() {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link href="/member/register" className="hidden rounded-full px-4 py-2.5 text-sm font-bold text-[#126b4a] transition hover:bg-[#edf5ec] sm:inline-flex">
-              Join as a member
+              Register afresh
             </Link>
             <Link href="/member/login" className="inline-flex items-center gap-2 rounded-full bg-[#126b4a] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0b4933] sm:px-5">
-              Member area <ArrowRight size={15} />
+              Sign in <ArrowRight size={15} />
             </Link>
           </div>
         </div>
@@ -116,7 +116,7 @@ export default async function HomePage() {
           </div>
           <div className="max-w-3xl">
             <p className="text-base leading-8 text-[#59665e]">The Association of Community Pharmacists of Nigeria, Lagos State, represents pharmacists serving people and communities through pharmacy practice. We work to strengthen the profession, encourage continuing education and support the contribution of community pharmacists to public health.</p>
-            <Link href="/member/register" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#126b4a] hover:underline">Member access and registration <ArrowRight size={16} /></Link>
+            <Link href="/member/register" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#126b4a] hover:underline">Register afresh <ArrowRight size={16} /></Link>
           </div>
         </div>
       </section>
@@ -145,7 +145,7 @@ export default async function HomePage() {
 
       <section className="border-t border-[#e7e8df] bg-[#f3f4ed] px-5 py-12 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">For ACPN Lagos members</p><h2 className="mt-2 text-xl font-extrabold">Your member services are in the secure member area.</h2><p className="mt-2 text-sm text-[#68756e]">Sign in to access your profile and available chapter services.</p></div>
+          <div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#126b4a]">For ACPN Lagos members</p><h2 className="mt-2 text-xl font-extrabold">Sign in for member services.</h2><p className="mt-2 text-sm text-[#68756e]">Sign in to access your profile and available chapter services.</p></div>
           <Link href="/member/login" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-[#126b4a]/25 bg-white px-5 py-3 text-sm font-bold text-[#126b4a] transition hover:bg-[#edf5ec]">Member sign in <ArrowRight size={16} /></Link>
         </div>
       </section>

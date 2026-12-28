@@ -25,7 +25,7 @@ function parseCsv(text: string): string[][] {
   row.push(cell.trim()); if (row.some(Boolean)) rows.push(row); return rows;
 }
 
-export function MemberRegistryImport({ onImported }: { onImported: () => void }) {
+export function MemberRegistryImport() {
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [sourceFile, setSourceFile] = useState("");
@@ -60,17 +60,24 @@ export function MemberRegistryImport({ onImported }: { onImported: () => void })
   }
 
   async function importRows() {
-    
-    setBusy(true); setError(""); setNotice(""); let count = 0;
+    setBusy(true); setError(""); setNotice(""); let count = 0; const accounts = { created: 0, existing: 0, needsEmail: 0, failed: 0 };
     try {
       const supabase = createSupabaseBrowserClient();
       for (let offset = 0; offset < preview.issues.length; offset += 500) {
         const { error: issueError } = await supabase.rpc("admin_record_member_registry_import_exceptions", { source_file: sourceFile || "uploaded-roster", exception_rows: preview.issues.slice(offset, offset + 500) });
-        if (issueError) throw issueError;
+        if (issueError) {
+          const missing = ["PGRST202", "PGRST205", "42883", "42P01"].includes(issueError.code);
+          const ambiguous = issueError.code === "42702";
+          throw new Error(missing
+            ? "The import follow-up queue is missing. Apply pending member registry import migrations, then retry."
+            : ambiguous
+              ? "The import follow-up function has an ambiguous column reference. Apply the roster import exception fix migration, then retry."
+              : issueError.message || "Could not save rows needing follow-up.");
+        }
       }
-      for (let offset = 0; offset < preview.records.length; offset += 500) { const response = await fetch("/api/admin/members/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows: preview.records.slice(offset, offset + 500) }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error ?? "Roster import failed."); count += result.imported ?? 0; setNotice(`Imported or updated ${count} roster records…`); }
-      await loadExceptions(); setNotice(`${count} roster records imported or updated; ${preview.issues.length} rows saved for administrator follow-up. Existing records not present in this file were retained.`); setSheet(null); onImported(); router.refresh();
-    } catch (cause) { setError(`${count} records saved so far. ${cause instanceof Error ? cause.message : "Import failed."} You can safely upload the file again.`); onImported(); router.refresh(); } finally { setBusy(false); }
+      for (let offset = 0; offset < preview.records.length; offset += 50) { const response = await fetch("/api/admin/members/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows: preview.records.slice(offset, offset + 50) }) }); const result = await response.json(); if (!response.ok) throw new Error(result.error ?? "Roster import failed."); count += result.imported ?? 0; for (const key of Object.keys(accounts) as (keyof typeof accounts)[]) accounts[key] += result.accounts?.[key] ?? 0; setNotice(`Imported or updated ${count} roster records…`); }
+      await loadExceptions(); setNotice(`${count} roster records imported or updated; ${accounts.created} unactivated accounts created; ${accounts.existing} accounts already existed. ${accounts.needsEmail} records need a unique working email; ${accounts.failed} account creations need retry (activation will retry automatically). ${preview.issues.length} rows saved for administrator follow-up. No activation emails were sent during import.`); setSheet(null); router.refresh();
+    } catch (cause) { setError(`${count} records saved so far. ${cause instanceof Error ? cause.message : "Import failed."} You can safely upload the file again.`); router.refresh(); } finally { setBusy(false); }
   }
 
   async function loadExceptions() {
@@ -88,7 +95,7 @@ export function MemberRegistryImport({ onImported }: { onImported: () => void })
   }
   useEffect(() => { void loadExceptions().catch(() => {}); }, []);
 
-  return <section className="rounded-3xl border border-[#e4e9e1] bg-white p-5 sm:p-7"><div className="flex items-start gap-4"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#edf5ec] text-[#126b4a]"><FileUp size={20} /></span><div><h2 className="text-lg font-extrabold">2026 paid-dues roster</h2><p className="mt-1 text-sm leading-6 text-[#68756e]">Import the approved ACPN Lagos dues list. Roster details remain admin-only; members cannot browse other records.</p></div></div>
+  return <section className="rounded-3xl border border-[#e4e9e1] bg-white p-5 sm:p-7"><div className="flex items-start gap-4"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#edf5ec] text-[#126b4a]"><FileUp size={20} /></span><div><h2 className="text-lg font-extrabold">2026 paid-dues roster</h2><p className="mt-1 text-sm leading-6 text-[#68756e]">Import the approved ACPN Lagos dues list. A unique working email creates an unactivated login. Members must verify their roster email and choose a password before using it. Existing account passwords are kept.</p></div></div>
     <label className="mt-5 block text-sm font-semibold">Excel or CSV roster<input type="file" accept=".xlsx,.csv" disabled={busy} onChange={event => void readFile(event.target.files?.[0])} className="mt-2 block w-full rounded-xl border border-[#dfe6df] p-3 text-sm file:mr-4 file:rounded-full file:border-0 file:bg-[#edf5ed] file:px-4 file:py-2 file:font-semibold file:text-[#126b4a]" /></label>
     {sheet && <><div className="mt-5 grid gap-3 sm:grid-cols-2">{fields.map(([key, label]) => <label key={key} className="text-sm font-semibold">{label}{["pcn_number", "full_name"].includes(key) && <span className="ml-1 text-[#c75238]">*</span>}<select disabled={busy} value={mapping[key]} onChange={event => setMapping(current => ({ ...current, [key]: Number(event.target.value) }))} className="mt-2 w-full rounded-xl border border-[#dfe6df] bg-white p-3 font-normal"><option value={-1}>Select column{["pcn_number", "full_name"].includes(key) ? " (required)" : " (optional)"}</option>{sheet.headers.map((header, index) => <option key={index} value={index}>{header}</option>)}</select></label>)}</div>
       <div className="mt-5 rounded-xl bg-[#f7f8f4] p-4 text-sm"><p className="font-semibold">{preview.records.length} valid unique PCNs · {preview.issues.length} duplicate, incomplete or invalid rows</p><p className="mt-1 text-xs leading-5 text-[#68756e]">Invalid rows and duplicate PCNs will be saved to the administrator follow-up queue. The source workbook itself is not saved; only affected row values are stored for review.</p>{preview.issues.slice(0, 4).map(item => <p key={item.row_number} className="mt-2 text-xs text-[#9f422e]">Row {item.row_number}: {item.reason}</p>)}</div>

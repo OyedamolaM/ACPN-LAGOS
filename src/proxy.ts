@@ -21,4 +21,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config={matcher:["/admin/:path*","/api/admin/:path*"]};
+export const config={matcher:["/admin/:path*","/api/admin/:path*","/member/:path*","/executive/:path*","/zone/:path*","/api/member/:path*","/api/account/:path*"]};

@@ -1,6 +1,8 @@
 ﻿import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
+import { provisionRosterAccounts } from "@/lib/member-roster-activation";
 
 const rosterRow = z.object({
   pcn_number: z.string().trim().min(1).max(40),
@@ -23,7 +25,13 @@ export async function POST(request: Request) {
       console.error("Member registry import failed", { code: error.code });
       return NextResponse.json({ error: ["42P01", "42883", "PGRST202", "PGRST204"].includes(error.code) ? "Apply the member profile migration before importing the roster." : "The roster batch could not be saved." }, { status: 503 });
     }
-    return NextResponse.json({ imported: Number(data) || 0 });
+    let accounts;
+    try {
+      accounts = await provisionRosterAccounts(createSupabaseServiceClient(), parsed.data.rows);
+    } catch {
+      accounts = { created: 0, existing: 0, needsEmail: 0, failed: parsed.data.rows.length };
+    }
+    return NextResponse.json({ imported: Number(data) || 0, accounts });
   } catch {
     return NextResponse.json({ error: "The roster batch could not be read." }, { status: 400 });
   }

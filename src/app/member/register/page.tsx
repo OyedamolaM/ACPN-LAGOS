@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
-import { MemberAuthForm } from "@/components/member/member-auth-form";
+import { MemberActivationForm } from "@/components/member/member-activation-form";
 
-export const metadata: Metadata = { title: "Create member account | ACPN Lagos" };
-export default function MemberRegisterPage() { return <MemberAuthForm mode="register"/>; }
+export default async function MemberRegisterPage({ searchParams }: { searchParams: Promise<{ identifier?: string; kind?: string }> }) {
+  const { identifier, kind } = await searchParams;
+  return <MemberActivationForm initialIdentifier={identifier?.slice(0,254)} initialKind={kind === "pcn" || kind === "email" || kind === "phone" ? kind : undefined}/>;
+}
