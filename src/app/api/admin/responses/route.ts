@@ -22,7 +22,9 @@ export async function GET(request: Request) {
     if (insightsError || !insights) throw insightsError ?? new Error("Reporting unavailable");
     const { data: areaSummary, error: areaError } = await supabase.rpc("preconference_area_summary");
     if (areaError) throw areaError;
-    return NextResponse.json({ responses: filtered, total: count ?? 0, sentiment: insights.sentiment, issues: insights.issues, areas: areaSummary ?? [] });
+    const { data: funnel, error: funnelError } = await supabase.rpc("preconference_survey_funnel");
+    if (funnelError) throw funnelError;
+    return NextResponse.json({ responses: filtered, total: count ?? 0, sentiment: insights.sentiment, issues: insights.issues, areas: areaSummary ?? [], funnel });
   } catch (e) {
     const failure = e && typeof e === "object" ? e as { code?: string; message?: string } : {};
     console.error("Admin response reporting failed", { code: failure.code, message: failure.message });
@@ -30,7 +32,7 @@ export async function GET(request: Request) {
     if (failure.message === "SUPABASE_NOT_CONFIGURED") {
       message = "Admin reporting is not configured yet.";
     } else if (["PGRST202", "PGRST204", "PGRST205", "42P01", "42703", "42883"].includes(failure.code ?? "")) {
-      message = "The feedback database is missing a required table, column or reporting function. Apply any pending Supabase migrations in filename order, including 20270203000000_feedback_reporting.sql, 20270204000000_preconference_member_details.sql and 20270205000000_member_experience_feedback.sql, then retry.";
+      message = "The feedback database is missing a required table, column or reporting function. Apply all pending Supabase migrations in filename order, then retry.";
     } else if (["42501", "PGRST301"].includes(failure.code ?? "")) {
       message = "Your account could not access feedback reporting. Sign in again and check that your admin role and database permissions are configured.";
     } else if (/fetch failed|network|timeout/i.test(failure.message ?? "")) {
