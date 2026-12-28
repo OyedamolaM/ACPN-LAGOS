@@ -81,7 +81,7 @@ test("email quotas span campaigns, pause on confirmed reports, preserve pending 
 test("daily rollover grows once with sufficient reports, caps growth and pauses on missing reports", async t => {
   const db = await emailDatabase(t);
   await db.exec(`
-    update messaging_email_controls set daily_limit=20,maximum_limit=25,growth_percent=50,minimum_sample=10,monitoring_since=now()-interval '4 days';
+    update messaging_email_controls set daily_limit=20,maximum_limit=25,warmup_enabled=true,growth_percent=50,minimum_sample=10,monitoring_since=now()-interval '4 days';
     insert into messaging_email_days(day,allowance,used) values ((now() at time zone 'Africa/Lagos')::date-1,20,20);
     insert into messaging_contacts(contact_key,full_name,email,channels,consent_source) values('a@example.com','Member','a@example.com',array['email'],'Member preference');
     insert into messaging_campaigns(title,body,channels,scheduled_at,status) values('Previous','Hello',array['email'],now(),'completed');
@@ -137,8 +137,9 @@ test("Excel contact validation preserves Nigerian numbers and rejects bad contac
 });
 
 test("campaign validation requires channel-specific fields and WhatsApp opt-out variables", () => {
-  const base = { title: "CEC", subject: "Invitation", body: "Hello {name}", channels: ["email"], scheduled_at: "2027-03-01T08:00:00+01:00" };
+  const base = { title: "CEC", contact_list_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", subject: "Invitation", body: "Hello {name}", channels: ["email"], scheduled_at: "2027-03-01T08:00:00+01:00" };
   assert.equal(campaignSchema.safeParse(base).success, true);
+  assert.equal(campaignSchema.safeParse({ ...base, contact_list_id: undefined }).success, false);
   assert.equal(campaignSchema.safeParse({ ...base, subject: "" }).success, false);
   assert.equal(campaignSchema.safeParse({ ...base, channels: [] }).success, false);
   assert.equal(campaignSchema.safeParse({ ...base, channels: ["whatsapp"], whatsapp_template_name: "approved" }).success, false);

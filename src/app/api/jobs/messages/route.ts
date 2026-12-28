@@ -16,6 +16,11 @@ export async function POST(request: Request) {
     if (controlsError) throw controlsError;
     const { error: batchError } = await db.rpc("messaging_email_check_batch");
     if (batchError) throw batchError;
+    const { error: duesReminderError } = await db.rpc("member_dues_queue_reminders", {
+      whatsapp_template: process.env.DUES_REMINDER_WHATSAPP_TEMPLATE_NAME || "",
+      whatsapp_language: process.env.DUES_REMINDER_WHATSAPP_TEMPLATE_LANGUAGE || "en_US",
+    });
+    if (duesReminderError) throw duesReminderError;
     const deadline = Date.now() + 42000;
     let processed = 0;
     const ready = providerReadiness();

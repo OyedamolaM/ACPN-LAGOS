@@ -1,5 +1,7 @@
 # Automated member campaigns
 
+The messaging worker also queues annual dues reminders on December 1, 17, 24 and 30 (30, 14, 7 and 1 day before the December 31 deadline). It targets active members who still have an unpaid eligible branch for that membership year. A member is contacted only through an existing `messaging_contacts` record whose channel is enabled, and normal unsubscribe suppressions are applied. Keep member contact records current and record the channel permission before enabling reminders. For WhatsApp, set `DUES_REMINDER_WHATSAPP_TEMPLATE_NAME` and `DUES_REMINDER_WHATSAPP_TEMPLATE_LANGUAGE` to an approved Meta template with one body variable containing the reminder and unsubscribe URL; leave the name blank to omit WhatsApp reminders. Email and SMS use the configured Brevo and Termii providers. The reminders are queued by the existing minute scheduler and are idempotent per year, reminder window and channel.
+
 The admin route is `/admin/messages`. Its address book comes only from uploaded Excel files, independently of all survey and partner data.
 
 ## Enable sending

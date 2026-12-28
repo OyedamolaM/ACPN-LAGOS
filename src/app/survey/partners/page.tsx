@@ -1,2 +1,5 @@
-import { PartnerFeedbackForm } from "@/components/survey/partner-feedback-form";
-export default function PartnersSurveyPage(){return <PartnerFeedbackForm/>;}
+import { redirect } from "next/navigation";
+
+export default function LegacyPartnerSurveyPage() {
+  redirect("/conference/surveys/partners");
+}
