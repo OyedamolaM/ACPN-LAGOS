@@ -38,6 +38,7 @@ export function AdminShell({ children, email, isExecutive, isSuperAdmin }: {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
   if (["/admin/login", "/admin/reset-password"].includes(pathname)) return children;
 
   async function signOut() {
@@ -65,15 +66,19 @@ export function AdminShell({ children, email, isExecutive, isSuperAdmin }: {
 
   return <div className="min-h-screen bg-[#f7f8f4] lg:pl-64">
     <a href="#admin-content" className="sr-only z-50 rounded-lg bg-white p-3 text-[#126b4a] focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+    {open && <div className="fixed inset-0 z-40 lg:hidden" onKeyDown={e => e.key === "Escape" && setOpen(false)}>
+      <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="absolute inset-0 bg-black/50"/>
+      <div role="dialog" aria-modal="true" aria-label="Admin menu" className="relative h-full w-72 max-w-[85%] overflow-y-auto bg-[#0c4636]"><button type="button" autoFocus onClick={() => setOpen(false)} className="w-full p-4 text-right text-sm font-bold text-white">Close ✕</button><div onClick={() => setOpen(false)}>{navigation}</div></div>
+    </div>}
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-[#0c4636] lg:flex">
       <Link href="/admin" prefetch={false} className="border-b border-white/10 px-7 py-6 text-white"><span className="block text-lg font-extrabold tracking-wide">ACPN LAGOS</span><span className="mt-1 block text-xs text-white/60">Administration · CEC 2027</span></Link>
       <div className="min-h-0 flex-1 overflow-y-auto">{navigation}</div>
       <div className="border-t border-white/10 p-5"><p className="text-xs font-semibold text-white">Administrator</p><p className="mt-1 truncate text-xs text-white/60" title={email}>{email}</p></div>
     </aside>
-    <header className="border-b border-[#e4e9e1] bg-white px-4 py-4 sm:px-8">
+    <header className="sticky top-0 z-30 border-b border-[#e4e9e1] bg-white px-4 py-3 sm:px-8">
+      <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-label="Open menu" className="mb-2 flex items-center gap-2 font-bold text-[#0c4636] lg:hidden"><Menu aria-hidden="true"/>ACPN Lagos admin</button>
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-bold text-[#126b4a]">Administration</p><p className="mt-0.5 text-xs text-[#68756e]">ACPN Lagos member & conference portal</p></div><div className="flex flex-wrap items-center gap-3"><PortalViewSwitcher current="admin" isExecutive={isExecutive} isAdmin/><button type="button" disabled={signingOut} onClick={signOut} className="flex items-center gap-2 rounded-xl border border-[#dfe6df] px-3 py-2 text-xs font-semibold disabled:opacity-50"><LogOut size={15} aria-hidden="true"/>{signingOut ? "Signing out…" : "Sign out"}</button></div></div>
       {error && <p role="alert" className="mt-3 text-sm text-[#9f422e]">{error}</p>}
-      <details key={pathname} className="mt-4 overflow-hidden rounded-xl bg-[#0c4636] text-white lg:hidden"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold"><Menu size={17} aria-hidden="true" className="mr-2 inline"/>Admin menu</summary><div className="max-h-[65vh] overflow-y-auto border-t border-white/10">{navigation}</div></details>
     </header>
     <div id="admin-content" tabIndex={-1} className="min-w-0 outline-none">{children}</div>
   </div>;
