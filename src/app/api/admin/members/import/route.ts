@@ -4,34 +4,29 @@ import { getAdminSession } from "@/lib/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { provisionRosterAccounts } from "@/lib/member-roster-activation";
 
-const rosterRow = z.object({
-  pcn_number: z.string().trim().min(1).max(40),
-  full_name: z.string().trim().min(1),
-  email: z.string().trim().max(1000).default(""),
-  phone: z.string().trim().max(500).default(""),
-  zone: z.string().trim().max(500).default(""),
-  premise_name: z.string().trim().max(5000).default(""),
-});
+const text = z.preprocess(value => value == null ? "" : String(value), z.string());
+const rosterRow = z.object({pcn_number:text,full_name:text,email:text,phone:text,zone:text,premise_name:text,source_pcn_number:z.string().optional()});
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "Administrator sign-in required." }, { status: 401 });
   try {
     const body: unknown = await request.json();
-    const parsed = z.object({ rows: z.array(rosterRow).min(1).max(500) }).safeParse(body);
-    if (!parsed.success) return NextResponse.json({ error: "Roster batch is invalid. Review its PCN and member name columns." }, { status: 400 });
-    const { data, error } = await session.supabase.rpc("import_member_registry_2026", { import_rows: parsed.data.rows });
-    if (error) {
-      console.error("Member registry import failed", { code: error.code });
-      return NextResponse.json({ error: ["42P01", "42883", "PGRST202", "PGRST204"].includes(error.code) ? "Apply the member profile migration before importing the roster." : "The roster batch could not be saved." }, { status: 503 });
+    const parsed = z.object({ rows: z.array(rosterRow).min(1).max(500),phase:z.enum(["records","accounts"]).default("records") }).safeParse(body);
+    if (!parsed.success) return NextResponse.json({ error: "Roster batch is invalid. Upload rows with readable values." }, { status: 400 });
+    if(parsed.data.phase==="accounts"){
+      if(parsed.data.rows.length>10)return NextResponse.json({error:"Prepare up to 10 accounts per batch."},{status:400});
+      const accounts=await provisionRosterAccounts(createSupabaseServiceClient(),parsed.data.rows);
+      return NextResponse.json({accounts});
     }
-    let accounts;
-    try {
-      accounts = await provisionRosterAccounts(createSupabaseServiceClient(), parsed.data.rows);
-    } catch {
-      accounts = { created: 0, existing: 0, needsEmail: 0, failed: parsed.data.rows.length };
+    const {data,error}=await session.supabase.rpc("admin_import_roster_records",{import_rows:parsed.data.rows});
+    if(error){
+      console.error("Member registry import failed",{code:error.code});
+      const missing=["42P01","42883","PGRST202","PGRST204"].includes(error.code);
+      return NextResponse.json({error:missing?"Apply migration 20270412000000_lossless_roster_import_progress.sql, then retry. No rows in this batch were saved.":`This batch was not saved (${error.code}). Retry the import; already saved records are retained.`,code:error.code},{status:503});
     }
-    return NextResponse.json({ imported: Number(data) || 0, accounts });
+    const result=typeof data==='object'&&data?data:{inserted:Number(data)||0,duplicates:0,records:[]};
+    return NextResponse.json({imported:result.inserted,duplicates:result.duplicates,records:result.records});
   } catch {
     return NextResponse.json({ error: "The roster batch could not be read." }, { status: 400 });
   }

@@ -1,32 +1,25 @@
-// Turns every sheet row into an importable record. Nothing is skipped for missing or long details.
-export type RosterRecord = { pcn_number: string; full_name: string; email: string; phone: string; zone: string; premise_name: string };
-
-function hash(text: string) {
-  let value = 2166136261;
-  for (let i = 0; i < text.length; i++) value = Math.imul(value ^ text.charCodeAt(i), 16777619);
-  return (value >>> 0).toString(36).toUpperCase();
-}
-const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-
+export type RosterRecord = { pcn_number: string; full_name: string; email: string; phone: string; zone: string; premise_name: string; source_pcn_number?: string };
+function hash(text: string) { let value=2166136261; for(let i=0;i<text.length;i++)value=Math.imul(value^text.charCodeAt(i),16777619);return (value>>>0).toString(36).toUpperCase(); }
+function phoneIdentity(value:string){const digits=value.replace(/[+().\s-]/g,'');if(/^0[0-9]{10}$/.test(digits))return '234'+digits.slice(1);if(/^[789][0-9]{9}$/.test(digits))return '234'+digits;return digits;}
 export function buildRoster(rows: RosterRecord[]) {
-  const members = new Map<string, RosterRecord>();
-  const notes: { index: number; reason: string }[] = [];
-  const keyed = rows.map((row, index) => {
-    const name = row.full_name.trim() || "Name not provided";
-    const premise = row.premise_name.trim();
-    let email = row.email.trim().toLowerCase();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { notes.push({ index, reason: "Imported without the invalid email." }); email = ""; }
-    // Members without a PCN get a stable temporary number so re-uploading does not duplicate them.
-    const base = row.pcn_number.replace(/\s/g, "").toUpperCase()
-      || `NOPCN-${hash(plain(name) + "|" + (row.phone || email || plain(premise) || index))}`;
-    let key = base;
-    for (let n = 2; members.has(key) && plain(members.get(key)!.full_name) !== plain(name); n++) key = `${base}#${n}`;
-    if (key !== base) notes.push({ index, reason: `PCN ${base} is shared by different names; saved as ${key}.` });
-    const old = members.get(key);
-    const premises = [...new Set([...(old?.premise_name.split("; ") ?? []), premise].filter(Boolean))].join("; ");
-    members.set(key, { pcn_number: key, full_name: old?.full_name ?? name, email: old?.email || email,
-      phone: old?.phone || row.phone.trim(), zone: old?.zone || row.zone.trim(), premise_name: premises });
-    return { pcn_number: key, full_name: name, premise_name: premise };
+  const records:RosterRecord[]=[];
+  const signatures=new Map<string,RosterRecord>();
+  const keys=new Set<string>();
+  const notes:{index:number;reason:string}[]=[];
+  let duplicates=0;
+  const keyed=rows.map((input,index)=>{
+    const source={pcn_number:input.pcn_number.trim(),full_name:input.full_name.trim(),email:input.email.trim(),phone:input.phone.trim(),zone:input.zone.trim(),premise_name:input.premise_name.trim()};
+    const signature=JSON.stringify([source.pcn_number.replace(/\s/g,'').toUpperCase(),source.full_name,source.email.toLowerCase(),phoneIdentity(source.phone),source.zone.toLowerCase(),source.premise_name]);
+    const existing=signatures.get(signature);
+    if(existing){duplicates++;return {pcn_number:existing.pcn_number,full_name:source.full_name,premise_name:source.premise_name};}
+    const base=source.pcn_number.replace(/\s/g,'').toUpperCase()||`NOPCN-${hash(signature)}`;
+    let key=base;
+    if(keys.has(key)) { key=`${base}#${hash(signature)}`; notes.push({index,reason:'Shared PCN, but other details differ. Kept as a separate member record.'}); }
+    for(let suffix=2;keys.has(key);suffix++)key=`${base}#${hash(signature)}-${suffix}`;
+    if(!source.pcn_number||!source.full_name)notes.push({index,reason:'Incomplete row imported; missing details left blank.'});
+    const record={...source,pcn_number:key,source_pcn_number:source.pcn_number};
+    records.push(record);keys.add(key);signatures.set(signature,record);
+    return {pcn_number:key,full_name:source.full_name,premise_name:source.premise_name};
   });
-  return { records: [...members.values()], notes, keyed };
+  return {records,notes,keyed,duplicates};
 }
