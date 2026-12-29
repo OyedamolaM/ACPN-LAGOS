@@ -14,7 +14,7 @@ export default async function JobsPage() {
     <h1 className="text-3xl font-extrabold">Pharmacy jobs</h1>
     {error && <p role="alert" className="mt-5">Jobs could not be loaded. Please try again.</p>}
     {!error && !jobs.length && <p className="mt-5">There are no open jobs right now.</p>}
-    {jobs.map(job => <article key={job.id} className="mt-5 rounded-2xl border border-[#e4e9e1] bg-white p-5">
+    {jobs.map(job => <article id={`job-${job.id}`} key={job.id} className="mt-5 rounded-2xl border border-[#e4e9e1] bg-white p-5">
       <h2 className="text-lg font-bold">{job.title}</h2>
       <p className="text-sm text-[#68756e]">{job.pharmacy_name} · {job.lga}, {job.zone} · {job.job_type.replace("_", " ")}{job.salary_range && ` · ${job.salary_range}`}</p>
       <p className="mt-3 whitespace-pre-line text-sm">{job.description}</p>

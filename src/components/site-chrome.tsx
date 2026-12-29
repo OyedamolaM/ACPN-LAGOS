@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AcpnLogo } from "@/components/acpn-logo";
 import { contact } from "@/lib/site";
 
-const links = [["/", "Home"], ["/about", "About"], ["/executives", "Executives"], ["/announcements", "News"], ["/events/cec-2026", "Events"], ["/member/directory", "Members"], ["#contact", "Contact"]];
+const links = [["/", "Home"], ["/about", "About"], ["/executives", "Executives"], ["/announcements", "News"], ["/events", "Events & CPD"], ["/jobs", "Jobs"], ["/market", "Market"], ["/member/directory", "Members"], ["/#contact", "Contact"]];
 const nav = links.map(([href, label]) => <Link key={label} href={href} className="py-2 font-semibold hover:text-[#126b4a]">{label}</Link>);
 
 export function Site({ children }: { children: ReactNode }) {
@@ -11,11 +11,11 @@ export function Site({ children }: { children: ReactNode }) {
     <header className="sticky top-0 z-30 border-b border-[#e7e8df] bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
         <Link href="/" className="flex items-center gap-3 font-extrabold text-[#0b4933]"><AcpnLogo />ACPN Lagos</Link>
-        <nav aria-label="Main" className="hidden gap-6 text-sm lg:flex">{nav}</nav>
+        <nav aria-label="Main" className="hidden gap-4 text-sm xl:flex">{nav}</nav>
         <div className="flex items-center gap-3 text-sm font-bold">
           <Link href="/member/login">Sign in</Link>
-          <Link href="/member/register" className="hidden rounded-full bg-[#0b4933] px-4 py-2 text-white sm:block">Join</Link>
-          <details className="lg:hidden"><summary aria-label="Menu" className="cursor-pointer list-none text-2xl">☰</summary><nav className="absolute inset-x-0 top-full flex flex-col border-b bg-white px-5 py-3">{nav}<Link href="/member/register" className="py-2">Join</Link></nav></details>
+          <Link href="/member/register" className="hidden rounded-full bg-[#0b4933] px-4 py-2 text-white sm:block">Register afresh</Link>
+          <details className="xl:hidden"><summary aria-label="Menu" className="cursor-pointer list-none text-2xl">☰</summary><nav className="absolute inset-x-0 top-full flex flex-col border-b bg-white px-5 py-3">{nav}<Link href="/member/register" className="py-2">Register afresh</Link></nav></details>
         </div>
       </div>
     </header>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowRight,
+  ArrowRight, Newspaper, CalendarDays, Files, Store, Building2, BriefcaseBusiness,
   HeartPulse,
   ShieldCheck,
   UsersRound,
@@ -8,6 +8,7 @@ import {
 import { Site, Heading, People } from "@/components/site-chrome";
 import { chairman, executives, gallery, photo } from "@/lib/site";
 import { AnnouncementCard } from "@/components/announcements/announcement-card";
+import { PublicHighlights } from "@/components/public/public-highlights";
 import { getPublicAnnouncements } from "@/lib/announcements";
 
 const priorities = [
@@ -34,12 +35,12 @@ const priorities = [
 export const dynamic = "force-dynamic";
 
 const services = [
-  ["news", "News and notices", "Chapter updates and announcements.", "/announcements"],
-  ["events", "Events", "Conferences and chapter programmes.", "/events/cec-2026"],
-  ["dues", "Dues and payments", "Pay annual dues and get receipts.", "/member/dues"],
-  ["directory", "Member directory", "Find fellow community pharmacists.", "/member/directory"],
-  ["jobs", "Pharmacy jobs", "Openings shared with members.", "/member/jobs"],
-  ["report", "Report a premises", "Tell us about a pharmacy premises concern.", "/report-premises"],
+  {icon: Newspaper, title: "News & Updates", text: "Chapter news, circulars and official announcements.", href: "/announcements"},
+  {icon: CalendarDays, title: "Events & CPD", text: "Meetings, conferences and continuing professional development.", href: "/events"},
+  {icon: Files, title: "Documents & Resources", text: "Published documents and useful pharmacy resources.", href: "/documents"},
+  {icon: Store, title: "Market & Products", text: "Browse approved products and member offers.", href: "/market"},
+  {icon: Building2, title: "Book a Hall", text: "Request a venue for meetings and professional events.", href: "/book-hall"},
+  {icon: BriefcaseBusiness, title: "Pharmacy Jobs", text: "Explore approved vacancies and application details.", href: "/jobs"},
 ];
 export default async function HomePage() {
   const notices = await getPublicAnnouncements();
@@ -61,7 +62,7 @@ export default async function HomePage() {
       <section id="services" className="bg-[#edf5ec] px-5 py-16 sm:px-8">
         <div className="mx-auto max-w-7xl">
           <h2 className="text-3xl font-extrabold">What you can do here</h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{services.map(([key, title, text, href]) => <Link key={key} href={href} className="rounded-2xl border border-[#dfe6df] bg-white p-6 hover:border-[#126b4a]"><h3 className="text-lg font-bold">{title}</h3><p className="mt-2 text-sm text-[#59665e]">{text}</p></Link>)}</div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{services.map(({icon: Icon, title, text, href}) => <Link key={href} href={href} className="group flex min-h-64 flex-col rounded-2xl border border-[#dfe6df] bg-white p-7 shadow-sm transition hover:border-[#126b4a] focus-visible:outline-2 focus-visible:outline-[#126b4a]"><span className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-[#0b4933] text-white"><Icon size={23}/></span><h3 className="text-xl font-extrabold">{title}</h3><p className="mt-3 text-sm leading-6 text-[#59665e]">{text}</p><span className="mt-auto inline-flex items-center gap-2 pt-6 text-sm font-bold text-[#126b4a]">Explore <ArrowRight size={16}/></span></Link>)}</div>
         </div>
       </section>
 
@@ -81,6 +82,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <PublicHighlights />
       <section className="mx-auto max-w-7xl px-5 py-16">
         <Heading title="Continuing Education Conference 2026" href="/events/cec-2026" more="View the full event and gallery" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{gallery.slice(0, 4).map((g) => <img key={g.src} src={g.src} alt={g.alt} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover object-top" />)}</div>
