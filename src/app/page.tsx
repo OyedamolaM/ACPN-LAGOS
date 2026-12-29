@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CecRegistrationModal } from "@/components/events/cec-registration-modal";
 import {
   ArrowRight, Newspaper, CalendarDays, Files, Store, Building2, BriefcaseBusiness,
   HeartPulse,
@@ -55,6 +56,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      <section aria-label="CEC 2027 registration" className="border-b border-[#dfe6df] bg-[#edf5ec] px-5 py-6"><div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 sm:flex-row sm:items-center"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#126b4a]">March 16-18, 2027 / Oregun, Lagos</p><h2 className="mt-2 text-xl font-extrabold">CEC 2027: Innovate, Lead, Grow</h2></div><CecRegistrationModal className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#126b4a] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#0b4933] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#126b4a]"/></div></section>
       <section className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1fr_2fr]">
         <figure><img src={chairman.photo} alt="" className="w-full rounded-2xl object-cover" /><figcaption className="mt-3"><b>{chairman.name}</b><br />{chairman.title}</figcaption></figure>
         <div><h2 className="text-3xl font-extrabold">Chairman’s welcome</h2><p className="mt-4 leading-7">{chairman.message}</p></div>

@@ -1,6 +1,13 @@
 // Replace the placeholders with real names, words and photos.
 export const pic = (seed: string, w = 800, h = 600) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
 export const register2027 = "/member/events";
+export const cec2027 = {
+  title: "Innovate, Lead, Grow",
+  theme: "Building a Profitable and Patient-Centred Pharmacy in a Digital Age",
+  dates: "March 16-18, 2027",
+  venue: "10 Degrees Events Centre, Oregun, Lagos",
+  registrationHref: register2027,
+};
 export const chairman = { name: "Pharm. Ajayi Tolulope", title: "Chairman, ACPN Lagos State", photo: "/images/chairman.jpg",
   message: "The Chairman’s welcome message goes here." };
 // SAMPLE names and contacts: replace all of these before going live (the chairman's name is real).
