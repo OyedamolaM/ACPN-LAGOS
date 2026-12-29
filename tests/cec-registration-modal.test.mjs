@@ -18,6 +18,7 @@ function setup(){
    useEffect(effect,deps){const i=cursor++;if(!slots[i]||deps.some((value,index)=>value!==slots[i][index])){slots[i]=deps;pendingEffect=effect;}},
   };
   if(name==='next/link')return {default:'link'};
+  if(name==='next/image')return {default:'img'};
   if(name==='@/lib/site')return {cec2027:{title:'Innovate, Lead, Grow',theme:'Building a Profitable and Patient-Centred Pharmacy in a Digital Age',dates:'March 16-18, 2027',venue:'10 Degrees Events Centre, Oregun, Lagos',registrationHref:'/member/events'}};
   return require(name);
  }});
