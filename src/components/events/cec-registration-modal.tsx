@@ -44,7 +44,7 @@ export function CecRegistrationModal({ label = "Register for CEC 2027", classNam
           <Image src="/cec-2027.jpeg" width={1275} height={1280} sizes="(max-width: 640px) 100vw, 576px" alt="ACPN Lagos Continuing Education Conference 2027 poster: Innovate, Lead, Grow" className="h-auto w-full rounded-xl object-contain"/>
         </div>
         <div className="bg-white p-4 sm:px-6">
-          <Link href="/conference" onClick={close} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#126b4a] px-5 py-3.5 text-center text-sm font-bold text-white transition hover:bg-[#0b4933] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#126b4a]">Register for CEC 2027 <ArrowRight size={17}/></Link>
+          <Link href="https://acpnlag.org/conference" onClick={close} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#126b4a] px-5 py-3.5 text-center text-sm font-bold text-white transition hover:bg-[#0b4933] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#126b4a]">Register for CEC 2027 <ArrowRight size={17}/></Link>
         </div>
       </div>
     </dialog>}
