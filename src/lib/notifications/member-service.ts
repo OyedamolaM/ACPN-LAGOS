@@ -1,11 +1,11 @@
-﻿import 'server-only';
+import 'server-only';
 import {createSupabaseServiceClient} from '@/lib/supabase/admin';
 import {normalizePhone} from '@/lib/messaging/shared';
 
 type Notification={id:string;user_id:string;subject:string;body:string};
 export async function dispatchMemberNotifications(){
   const service=createSupabaseServiceClient();
-  const {data,error}=await service.rpc('claim_member_notifications',{batch_size:10});
+  const {data,error}=await service.rpc('claim_member_notifications',{batch_size:4});
   if(error)throw error;
   const totals={sent:0,review:0,waiting:0};
   for(const item of (data??[]) as Notification[]){
