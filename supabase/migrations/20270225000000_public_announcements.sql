@@ -1,5 +1,5 @@
 -- Public chapter notices. Drafts and archived notices are restricted to administrators.
-create table public.chapter_announcements (
+CREATE TABLE IF NOT EXISTS public.chapter_announcements (
   id uuid primary key default gen_random_uuid(),
   title text not null check (length(trim(title)) between 1 and 180),
   summary text not null check (length(trim(summary)) between 1 and 350),
@@ -13,17 +13,19 @@ create table public.chapter_announcements (
   published_at timestamptz,
   check (status <> 'published' or published_at is not null)
 );
-create index chapter_announcements_public on public.chapter_announcements(published_at desc,id) where status='published';
+CREATE INDEX IF NOT EXISTS chapter_announcements_public on public.chapter_announcements(published_at desc,id) where status='published';
 alter table public.chapter_announcements enable row level security;
 revoke all on public.chapter_announcements from public, anon, authenticated;
 grant select (id,title,summary,body,category,status,created_at,updated_at,published_at) on public.chapter_announcements to anon, authenticated;
+DROP POLICY IF EXISTS "Everyone can read published notices" ON public.chapter_announcements;
 create policy "Everyone can read published notices" on public.chapter_announcements for select to anon, authenticated
   using (status='published' and published_at <= now());
+DROP POLICY IF EXISTS "Administrators can review all notices" ON public.chapter_announcements;
 create policy "Administrators can review all notices" on public.chapter_announcements for select to authenticated
   using (exists(select 1 from public.admin_roles where user_id=auth.uid() and role='admin'));
 grant all on public.chapter_announcements to service_role;
 
-create table public.chapter_announcement_events (
+CREATE TABLE IF NOT EXISTS public.chapter_announcement_events (
   id bigint generated always as identity primary key,
   announcement_id uuid not null references public.chapter_announcements(id) on delete restrict,
   actor_id uuid not null references auth.users(id) on delete restrict,
@@ -33,11 +35,12 @@ create table public.chapter_announcement_events (
 alter table public.chapter_announcement_events enable row level security;
 revoke all on public.chapter_announcement_events from public, anon, authenticated;
 grant select on public.chapter_announcement_events to authenticated;
+DROP POLICY IF EXISTS "Administrators read notice history" ON public.chapter_announcement_events;
 create policy "Administrators read notice history" on public.chapter_announcement_events for select to authenticated
   using (exists(select 1 from public.admin_roles where user_id=auth.uid() and role='admin'));
 grant all on public.chapter_announcement_events to service_role;
 
-create function public.save_chapter_announcement(notice_id uuid, notice_title text, notice_summary text,
+CREATE OR REPLACE FUNCTION public.save_chapter_announcement(notice_id uuid, notice_title text, notice_summary text,
   notice_body text, notice_category text, notice_status text)
 returns uuid language plpgsql security definer set search_path=public as $$
 declare current_notice public.chapter_announcements; saved_id uuid; action_name text;
@@ -67,7 +70,7 @@ begin
     action_name := case when current_notice.status=notice_status then 'updated' when notice_status='published' then 'published'
       when notice_status='archived' then 'archived' else 'unpublished' end;
   end if;
-  insert into public.chapter_announcement_events(announcement_id,actor_id,action) values(saved_id,auth.uid(),action_name);
+  insert into public.chapter_announcement_events(announcement_id,actor_id,action) values(saved_id,auth.uid(),action_name) ON CONFLICT DO NOTHING;
   return saved_id;
 end $$;
 revoke all on function public.save_chapter_announcement(uuid,text,text,text,text,text) from public,anon;

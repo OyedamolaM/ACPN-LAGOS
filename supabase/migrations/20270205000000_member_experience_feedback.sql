@@ -3,6 +3,8 @@
 alter table public.preconference_responses
   add column if not exists experience_feedback jsonb not null default '{}'::jsonb;
 
+ALTER TABLE public.preconference_responses DROP CONSTRAINT IF EXISTS preconference_experience_feedback_shape;
+ALTER TABLE public.preconference_responses DROP CONSTRAINT IF EXISTS preconference_experience_feedback_shape;
 alter table public.preconference_responses
   add constraint preconference_experience_feedback_shape
   check (jsonb_typeof(experience_feedback) = 'object' and octet_length(experience_feedback::text) <= 30000);

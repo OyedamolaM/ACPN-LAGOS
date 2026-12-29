@@ -1,5 +1,5 @@
 -- A member can belong to several government or NGO programmes.
-create table public.member_programme_affiliations (
+CREATE TABLE IF NOT EXISTS public.member_programme_affiliations (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.member_profiles(user_id) on delete cascade,
   category text not null check (category in ('government','ngo')),
@@ -21,8 +21,8 @@ create table public.member_programme_affiliations (
   check (not registered or char_length(trim(scheme_name))>0),
   check (verified=(verification_status='verified'))
 );
-create index member_programmes_owner on public.member_programme_affiliations(user_id,category,scheme_name);
-create index member_programmes_report on public.member_programme_affiliations(category,scheme_name,programme_name,status,verified);
+CREATE INDEX IF NOT EXISTS member_programmes_owner on public.member_programme_affiliations(user_id,category,scheme_name);
+CREATE INDEX IF NOT EXISTS member_programmes_report on public.member_programme_affiliations(category,scheme_name,programme_name,status,verified);
 alter table public.member_programme_affiliations enable row level security;
 revoke all on public.member_programme_affiliations from public,anon,authenticated;
 grant select on public.member_programme_affiliations to authenticated;
@@ -30,19 +30,22 @@ grant insert(user_id,category,registered,scheme_name,programme_name,programme_id
   on public.member_programme_affiliations to authenticated;
 grant update(category,registered,scheme_name,programme_name,programme_id,start_date,end_date,status)
   on public.member_programme_affiliations to authenticated;
+DROP POLICY IF EXISTS "Members read their programme records and admins read all" ON public.member_programme_affiliations;
 create policy "Members read their programme records and admins read all"
   on public.member_programme_affiliations for select to authenticated
   using (user_id=auth.uid() or public.is_admin());
+DROP POLICY IF EXISTS "Members add their own programme records" ON public.member_programme_affiliations;
 create policy "Members add their own programme records"
   on public.member_programme_affiliations for insert to authenticated
   with check (user_id=auth.uid() and exists(select 1 from public.member_profiles p where p.user_id=auth.uid()));
+DROP POLICY IF EXISTS "Members edit own programme details and admins manage all" ON public.member_programme_affiliations;
 create policy "Members edit own programme details and admins manage all"
   on public.member_programme_affiliations for update to authenticated
   using (user_id=auth.uid() or public.is_admin())
   with check (user_id=auth.uid() or public.is_admin());
 grant all on public.member_programme_affiliations to service_role;
 
-create table public.member_programme_review_events (
+CREATE TABLE IF NOT EXISTS public.member_programme_review_events (
   id bigint generated always as identity primary key,
   programme_id uuid not null references public.member_programme_affiliations(id) on delete restrict,
   actor_id uuid not null references auth.users(id),
@@ -53,6 +56,7 @@ create table public.member_programme_review_events (
 alter table public.member_programme_review_events enable row level security;
 revoke all on public.member_programme_review_events from public,anon,authenticated;
 grant select on public.member_programme_review_events to authenticated;
+DROP POLICY IF EXISTS "Admins read programme review history" ON public.member_programme_review_events;
 create policy "Admins read programme review history" on public.member_programme_review_events
   for select to authenticated using (public.is_admin());
 grant all on public.member_programme_review_events to service_role;
@@ -74,6 +78,7 @@ begin
   return new;
 end $$;
 revoke all on function public.reset_member_programme_verification() from public,anon,authenticated;
+DROP TRIGGER IF EXISTS reset_member_programme_verification_before_update ON public.member_programme_affiliations;
 create trigger reset_member_programme_verification_before_update before update on public.member_programme_affiliations
   for each row execute function public.reset_member_programme_verification();
 
@@ -89,7 +94,7 @@ begin
     verification_status=case when approved then 'verified' else 'rejected' end,
     verified_by=auth.uid(),verified_at=now(),verification_note=trim(coalesce(note,'')) where id=target_id;
   insert into public.member_programme_review_events(programme_id,actor_id,action,note)
-    values(target_id,auth.uid(),case when approved then 'verified' else 'rejected' end,trim(coalesce(note,'')));
+    values(target_id,auth.uid(),case when approved then 'verified' else 'rejected' end,trim(coalesce(note,''))) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.review_member_programme(uuid,boolean,text) from public,anon;
 grant execute on function public.review_member_programme(uuid,boolean,text) to authenticated;

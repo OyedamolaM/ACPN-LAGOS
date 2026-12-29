@@ -30,6 +30,7 @@ grant insert (
   expectations_2027
 ) on public.preconference_responses to anon;
 
+DROP POLICY IF EXISTS "Anyone can submit a preconference response" ON public.preconference_responses;
 create policy "Anyone can submit a preconference response"
   on public.preconference_responses for insert to anon
   with check (true);

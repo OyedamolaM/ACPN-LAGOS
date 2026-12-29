@@ -6,6 +6,7 @@ grant select (image_url, author_name) on public.chapter_announcements to anon, a
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('news-images','news-images',true,3145728,array['image/jpeg','image/png','image/webp'])
 on conflict (id) do nothing;
+DROP POLICY IF EXISTS "Publishers upload news images" ON storage.objects;
 create policy "Publishers upload news images" on storage.objects for insert to authenticated
   with check (bucket_id = 'news-images' and (public.is_admin() or exists (
     select 1 from public.member_official_roles r where r.user_id = auth.uid() and r.role = 'executive' and r.active)));

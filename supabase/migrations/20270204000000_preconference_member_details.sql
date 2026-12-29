@@ -1,13 +1,15 @@
 -- Preserve earlier responses, which did not collect identifying details.
 alter table public.preconference_responses
-  add column full_name text,
-  add column email text,
-  add column phone text,
-  add column premise text,
-  add column zone text;
+  ADD COLUMN IF NOT EXISTS full_name text,
+  ADD COLUMN IF NOT EXISTS email text,
+  ADD COLUMN IF NOT EXISTS phone text,
+  ADD COLUMN IF NOT EXISTS premise text,
+  ADD COLUMN IF NOT EXISTS zone text;
 
 -- NOT VALID leaves existing anonymous responses intact while requiring these
 -- fields on new inserts and updates.
+ALTER TABLE public.preconference_responses DROP CONSTRAINT IF EXISTS preconference_member_details_required;
+ALTER TABLE public.preconference_responses DROP CONSTRAINT IF EXISTS preconference_member_details_required;
 alter table public.preconference_responses
   add constraint preconference_member_details_required check (
     full_name is not null and length(trim(full_name)) between 1 and 150 and

@@ -1,5 +1,5 @@
 -- Pharmacy premises, Lagos coordinates, staff credentials and review history.
-create table public.member_pharmacies (
+CREATE TABLE IF NOT EXISTS public.member_pharmacies (
   id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null references public.member_profiles(user_id) on delete restrict,
   premise_name text not null check (char_length(trim(premise_name)) between 2 and 200),
@@ -23,9 +23,9 @@ create table public.member_pharmacies (
   updated_at timestamptz not null default now(),
   check (latitude between 6.15 and 6.85 and longitude between 2.55 and 4.10)
 );
-create index member_pharmacies_owner on public.member_pharmacies(owner_user_id,created_at desc);
-create index member_pharmacies_directory on public.member_pharmacies(status,zone,lga,practice_type);
-create index member_pharmacies_geo on public.member_pharmacies(latitude,longitude) where status='active';
+CREATE INDEX IF NOT EXISTS member_pharmacies_owner on public.member_pharmacies(owner_user_id,created_at desc);
+CREATE INDEX IF NOT EXISTS member_pharmacies_directory on public.member_pharmacies(status,zone,lga,practice_type);
+CREATE INDEX IF NOT EXISTS member_pharmacies_geo on public.member_pharmacies(latitude,longitude) where status='active';
 alter table public.member_pharmacies enable row level security;
 revoke all on public.member_pharmacies from public,anon,authenticated;
 grant select on public.member_pharmacies to authenticated;
@@ -33,21 +33,24 @@ grant insert(owner_user_id,premise_name,premise_address,zone,lga,lcda,practice_t
   on public.member_pharmacies to authenticated;
 grant update(premise_name,premise_address,zone,lga,lcda,practice_type,office_phone,company_email,pharmacy_license_number,latitude,longitude,directory_visible)
   on public.member_pharmacies to authenticated;
+DROP POLICY IF EXISTS "Owners and admins read pharmacy records; members read approved locations" ON public.member_pharmacies;
 create policy "Owners and admins read pharmacy records; members read approved locations"
   on public.member_pharmacies for select to authenticated
   using (owner_user_id=auth.uid() or public.is_admin() or (status='active' and exists(
     select 1 from public.member_profiles p where p.user_id=auth.uid() and p.profile_status='active'
   )));
+DROP POLICY IF EXISTS "Active members register a pharmacy" ON public.member_pharmacies;
 create policy "Active members register a pharmacy"
   on public.member_pharmacies for insert to authenticated
   with check (owner_user_id=auth.uid() and exists(select 1 from public.member_profiles p where p.user_id=auth.uid() and p.profile_status='active'));
+DROP POLICY IF EXISTS "Owners update pharmacy details and admins manage records" ON public.member_pharmacies;
 create policy "Owners update pharmacy details and admins manage records"
   on public.member_pharmacies for update to authenticated
   using (owner_user_id=auth.uid() or public.is_admin())
   with check (owner_user_id=auth.uid() or public.is_admin());
 grant all on public.member_pharmacies to service_role;
 
-create table public.pharmacy_review_events (
+CREATE TABLE IF NOT EXISTS public.pharmacy_review_events (
   id bigint generated always as identity primary key,
   pharmacy_id uuid not null references public.member_pharmacies(id) on delete restrict,
   actor_id uuid references auth.users(id),
@@ -58,6 +61,7 @@ create table public.pharmacy_review_events (
 alter table public.pharmacy_review_events enable row level security;
 revoke all on public.pharmacy_review_events from public,anon,authenticated;
 grant select on public.pharmacy_review_events to authenticated;
+DROP POLICY IF EXISTS "Admins read pharmacy audit events" ON public.pharmacy_review_events;
 create policy "Admins read pharmacy audit events" on public.pharmacy_review_events
   for select to authenticated using(public.is_admin());
 grant all on public.pharmacy_review_events to service_role;
@@ -66,10 +70,11 @@ create or replace function public.log_pharmacy_submission()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
   insert into public.pharmacy_review_events(pharmacy_id,actor_id,action,note)
-    values(new.id,new.owner_user_id,'submitted','Pharmacy submitted for ACPN Lagos review.');
+    values(new.id,new.owner_user_id,'submitted','Pharmacy submitted for ACPN Lagos review.') ON CONFLICT DO NOTHING;
   return new;
 end $$;
 revoke all on function public.log_pharmacy_submission() from public,anon,authenticated;
+DROP TRIGGER IF EXISTS log_pharmacy_submission_after_insert ON public.member_pharmacies;
 create trigger log_pharmacy_submission_after_insert after insert on public.member_pharmacies
   for each row execute function public.log_pharmacy_submission();
 
@@ -92,6 +97,7 @@ begin
   return new;
 end $$;
 revoke all on function public.reset_pharmacy_review_on_owner_edit() from public,anon,authenticated;
+DROP TRIGGER IF EXISTS reset_pharmacy_review_before_update ON public.member_pharmacies;
 create trigger reset_pharmacy_review_before_update before update on public.member_pharmacies
   for each row execute function public.reset_pharmacy_review_on_owner_edit();
 
@@ -109,13 +115,13 @@ begin
   else action_name:=decision; end if;
   update public.member_pharmacies set status=decision,review_note=trim(coalesce(note,'')),reviewed_by=auth.uid(),reviewed_at=now() where id=target_id;
   insert into public.pharmacy_review_events(pharmacy_id,actor_id,action,note)
-    values(target_id,auth.uid(),action_name,trim(coalesce(note,'')));
+    values(target_id,auth.uid(),action_name,trim(coalesce(note,''))) ON CONFLICT DO NOTHING;
   return decision;
 end $$;
 revoke all on function public.review_member_pharmacy(uuid,text,text) from public,anon;
 grant execute on function public.review_member_pharmacy(uuid,text,text) to authenticated;
 
-create table public.pharmacy_staff_credentials (
+CREATE TABLE IF NOT EXISTS public.pharmacy_staff_credentials (
   id uuid primary key default gen_random_uuid(),
   pharmacy_id uuid not null references public.member_pharmacies(id) on delete restrict,
   staff_name text not null check(char_length(trim(staff_name)) between 2 and 150),
@@ -129,18 +135,21 @@ create table public.pharmacy_staff_credentials (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index pharmacy_staff_by_premise on public.pharmacy_staff_credentials(pharmacy_id,status);
+CREATE INDEX IF NOT EXISTS pharmacy_staff_by_premise on public.pharmacy_staff_credentials(pharmacy_id,status);
 alter table public.pharmacy_staff_credentials enable row level security;
 revoke all on public.pharmacy_staff_credentials from public,anon,authenticated;
 grant select on public.pharmacy_staff_credentials to authenticated;
 grant insert(pharmacy_id,staff_name,role_title,credential_type,credential_number) on public.pharmacy_staff_credentials to authenticated;
 grant update(staff_name,role_title,credential_type,credential_number) on public.pharmacy_staff_credentials to authenticated;
+DROP POLICY IF EXISTS "Pharmacy owners and admins read staff credentials" ON public.pharmacy_staff_credentials;
 create policy "Pharmacy owners and admins read staff credentials"
   on public.pharmacy_staff_credentials for select to authenticated
   using (public.is_admin() or exists(select 1 from public.member_pharmacies p where p.id=pharmacy_id and p.owner_user_id=auth.uid()));
+DROP POLICY IF EXISTS "Owners add staff to their pharmacies" ON public.pharmacy_staff_credentials;
 create policy "Owners add staff to their pharmacies"
   on public.pharmacy_staff_credentials for insert to authenticated
   with check (exists(select 1 from public.member_pharmacies p where p.id=pharmacy_id and p.owner_user_id=auth.uid() and p.status in ('active','pending_review','needs_changes')));
+DROP POLICY IF EXISTS "Owners update staff credentials and admins manage all" ON public.pharmacy_staff_credentials;
 create policy "Owners update staff credentials and admins manage all"
   on public.pharmacy_staff_credentials for update to authenticated
   using (public.is_admin() or exists(select 1 from public.member_pharmacies p where p.id=pharmacy_id and p.owner_user_id=auth.uid()))
@@ -159,6 +168,7 @@ begin
   new.updated_at:=now();return new;
 end $$;
 revoke all on function public.reset_staff_credential_review_on_owner_edit() from public,anon,authenticated;
+DROP TRIGGER IF EXISTS reset_staff_credential_review_before_update ON public.pharmacy_staff_credentials;
 create trigger reset_staff_credential_review_before_update before update on public.pharmacy_staff_credentials
   for each row execute function public.reset_staff_credential_review_on_owner_edit();
 

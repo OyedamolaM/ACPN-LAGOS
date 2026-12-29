@@ -29,6 +29,8 @@ set zone_position = case zone_position
   else zone_position
 end;
 
+ALTER TABLE public.member_profiles DROP CONSTRAINT IF EXISTS member_profiles_zone_position_allowed;
+ALTER TABLE public.member_profiles DROP CONSTRAINT IF EXISTS member_profiles_zone_position_allowed;
 alter table public.member_profiles
   add constraint member_profiles_zone_position_allowed check (zone_position in (
     '', 'zonal_coordinator', 'past_zonal_coordinator', 'zonal_secretary',

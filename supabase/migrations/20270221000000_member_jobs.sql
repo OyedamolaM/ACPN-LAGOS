@@ -1,4 +1,4 @@
-create table public.member_jobs (
+CREATE TABLE IF NOT EXISTS public.member_jobs (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.member_profiles(user_id) on delete restrict,
   title text not null check(char_length(trim(title)) between 3 and 180),
@@ -17,14 +17,16 @@ create table public.member_jobs (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index member_jobs_public on public.member_jobs(status,closing_date,zone,lga,job_type);
-create index member_jobs_owner on public.member_jobs(owner_id,created_at desc);
+CREATE INDEX IF NOT EXISTS member_jobs_public on public.member_jobs(status,closing_date,zone,lga,job_type);
+CREATE INDEX IF NOT EXISTS member_jobs_owner on public.member_jobs(owner_id,created_at desc);
 alter table public.member_jobs enable row level security;
 revoke all on public.member_jobs from public,anon,authenticated;
 grant select on public.member_jobs to authenticated;
 grant insert(owner_id,title,pharmacy_name,zone,lga,job_type,salary_range,description,how_to_apply,closing_date) on public.member_jobs to authenticated;
+DROP POLICY IF EXISTS "Members read active approved jobs and admins read all" ON public.member_jobs;
 create policy "Members read active approved jobs and admins read all" on public.member_jobs
   for select to authenticated using((status='approved' and closing_date>=(now() at time zone 'Africa/Lagos')::date) or owner_id=auth.uid() or public.is_admin());
+DROP POLICY IF EXISTS "Active members submit jobs for review" ON public.member_jobs;
 create policy "Active members submit jobs for review" on public.member_jobs
   for insert to authenticated with check(owner_id=auth.uid() and status='pending' and closing_date>=(now() at time zone 'Africa/Lagos')::date and exists(select 1 from public.member_profiles p where p.user_id=auth.uid() and p.profile_status='active'));
 grant all on public.member_jobs to service_role;

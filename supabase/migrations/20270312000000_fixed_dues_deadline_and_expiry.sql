@@ -10,6 +10,8 @@ where due_date is distinct from make_date(membership_year::integer, 12, 31)
 
 alter table public.member_dues_rate_cards
   drop constraint if exists member_dues_rate_cards_annual_dates;
+ALTER TABLE public.member_dues_rate_cards DROP CONSTRAINT IF EXISTS member_dues_rate_cards_annual_dates;
+ALTER TABLE public.member_dues_rate_cards DROP CONSTRAINT IF EXISTS member_dues_rate_cards_annual_dates;
 alter table public.member_dues_rate_cards
   add constraint member_dues_rate_cards_annual_dates
   check (
@@ -61,7 +63,7 @@ begin
   values(auth.uid(),'rate_saved',rate_year,trim(rate_zone),jsonb_build_object(
     'national_kobo',national_kobo,'state_kobo',state_kobo,
     'due_date',expected_due,'expires_on',expected_expiry,'active',rate_active
-  ));
+  )) ON CONFLICT DO NOTHING;
   return saved_id;
 end $$;
 revoke all on function public.admin_save_dues_rate(smallint,text,integer,integer,date,date,boolean) from public,anon;
@@ -160,7 +162,7 @@ begin
       continue;
     end if;
     insert into public.member_dues_reminder_dispatches(membership_year,days_before,channel,campaign_id)
-    values(rate_year,days_left,channel_name,campaign);
+    values(rate_year,days_left,channel_name,campaign) ON CONFLICT DO NOTHING;
     queued := queued+inserted;
   end loop;
   return queued;

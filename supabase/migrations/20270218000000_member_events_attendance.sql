@@ -1,5 +1,5 @@
 -- Events, eligibility, pre-registration and PCN-confirmed attendance.
-create table public.member_events (
+CREATE TABLE IF NOT EXISTS public.member_events (
   id uuid primary key default gen_random_uuid(),
   title text not null check(char_length(trim(title)) between 3 and 200),
   description text not null default '' check(char_length(description)<=4000),
@@ -24,7 +24,7 @@ create table public.member_events (
   check(mode='virtual' or char_length(trim(venue))>0),
   check(mode='physical' or char_length(trim(meeting_url))>0)
 );
-create index member_events_schedule on public.member_events(status,starts_at);
+CREATE INDEX IF NOT EXISTS member_events_schedule on public.member_events(status,starts_at);
 alter table public.member_events enable row level security;
 revoke all on public.member_events from public,anon,authenticated;
 grant select on public.member_events to authenticated;
@@ -48,15 +48,18 @@ returns boolean language sql stable security definer set search_path=public as $
 $$;
 revoke all on function public.can_access_member_event(uuid) from public,anon;
 grant execute on function public.can_access_member_event(uuid) to authenticated;
+DROP POLICY IF EXISTS "Admins and eligible members read events" ON public.member_events;
 create policy "Admins and eligible members read events" on public.member_events
   for select to authenticated using(public.can_access_member_event(id));
+DROP POLICY IF EXISTS "Admins create member events" ON public.member_events;
 create policy "Admins create member events" on public.member_events
   for insert to authenticated with check(public.is_admin() and created_by=auth.uid());
+DROP POLICY IF EXISTS "Admins update member events" ON public.member_events;
 create policy "Admins update member events" on public.member_events
   for update to authenticated using(public.is_admin()) with check(public.is_admin());
 grant all on public.member_events to service_role;
 
-create table public.member_event_registrations (
+CREATE TABLE IF NOT EXISTS public.member_event_registrations (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.member_events(id) on delete restrict,
   user_id uuid not null references public.member_profiles(user_id) on delete restrict,
@@ -65,10 +68,11 @@ create table public.member_event_registrations (
   updated_at timestamptz not null default now(),
   unique(event_id,user_id)
 );
-create index member_event_registration_member on public.member_event_registrations(user_id,registered_at desc);
+CREATE INDEX IF NOT EXISTS member_event_registration_member on public.member_event_registrations(user_id,registered_at desc);
 alter table public.member_event_registrations enable row level security;
 revoke all on public.member_event_registrations from public,anon,authenticated;
 grant select on public.member_event_registrations to authenticated;
+DROP POLICY IF EXISTS "Members see their event registrations and admins see all" ON public.member_event_registrations;
 create policy "Members see their event registrations and admins see all" on public.member_event_registrations
   for select to authenticated using(user_id=auth.uid() or public.is_admin());
 grant all on public.member_event_registrations to service_role;
@@ -92,7 +96,7 @@ end $$;
 revoke all on function public.register_for_member_event(uuid) from public,anon;
 grant execute on function public.register_for_member_event(uuid) to authenticated;
 
-create table public.member_event_attendance (
+CREATE TABLE IF NOT EXISTS public.member_event_attendance (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.member_events(id) on delete restrict,
   user_id uuid not null references public.member_profiles(user_id) on delete restrict,
@@ -100,10 +104,11 @@ create table public.member_event_attendance (
   checked_in_at timestamptz not null default now(),
   unique(event_id,user_id)
 );
-create index member_event_attendance_member on public.member_event_attendance(user_id,checked_in_at desc);
+CREATE INDEX IF NOT EXISTS member_event_attendance_member on public.member_event_attendance(user_id,checked_in_at desc);
 alter table public.member_event_attendance enable row level security;
 revoke all on public.member_event_attendance from public,anon,authenticated;
 grant select on public.member_event_attendance to authenticated;
+DROP POLICY IF EXISTS "Members see their own attendance and admins see all" ON public.member_event_attendance;
 create policy "Members see their own attendance and admins see all" on public.member_event_attendance
   for select to authenticated using(user_id=auth.uid() or public.is_admin());
 grant all on public.member_event_attendance to service_role;
@@ -135,8 +140,8 @@ end $$;
 revoke all on function public.member_event_check_in(uuid,text) from public,anon;
 grant execute on function public.member_event_check_in(uuid,text) to authenticated;
 
-create sequence public.member_event_receipt_seq;
-create table public.member_event_payments (
+CREATE SEQUENCE IF NOT EXISTS public.member_event_receipt_seq;
+CREATE TABLE IF NOT EXISTS public.member_event_payments (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.member_events(id) on delete restrict,
   user_id uuid not null references public.member_profiles(user_id) on delete restrict,
@@ -156,18 +161,19 @@ create table public.member_event_payments (
   updated_at timestamptz not null default now(),
   check(payment_method<>'paystack' or status<>'manual_pending')
 );
-create index member_event_payments_member on public.member_event_payments(user_id,event_id,created_at desc);
-create index member_event_payments_review on public.member_event_payments(status,created_at) where status='manual_pending';
-create unique index member_event_payments_provider_tx on public.member_event_payments(provider_transaction_id) where provider_transaction_id is not null;
-create unique index member_event_payments_paid_once on public.member_event_payments(event_id,user_id) where status='paid';
+CREATE INDEX IF NOT EXISTS member_event_payments_member on public.member_event_payments(user_id,event_id,created_at desc);
+CREATE INDEX IF NOT EXISTS member_event_payments_review on public.member_event_payments(status,created_at) where status='manual_pending';
+CREATE unique INDEX IF NOT EXISTS member_event_payments_provider_tx on public.member_event_payments(provider_transaction_id) where provider_transaction_id is not null;
+CREATE unique INDEX IF NOT EXISTS member_event_payments_paid_once on public.member_event_payments(event_id,user_id) where status='paid';
 alter table public.member_event_payments enable row level security;
 revoke all on public.member_event_payments from public,anon,authenticated;
 grant select on public.member_event_payments to authenticated;
+DROP POLICY IF EXISTS "Members read own event payments and admins read all" ON public.member_event_payments;
 create policy "Members read own event payments and admins read all" on public.member_event_payments
   for select to authenticated using(user_id=auth.uid() or public.is_admin());
 grant all on public.member_event_payments to service_role;
 
-create table public.member_event_payment_events (
+CREATE TABLE IF NOT EXISTS public.member_event_payment_events (
   id bigint generated always as identity primary key,
   payment_id uuid not null references public.member_event_payments(id) on delete restrict,
   actor_id uuid references auth.users(id),
@@ -178,6 +184,7 @@ create table public.member_event_payment_events (
 alter table public.member_event_payment_events enable row level security;
 revoke all on public.member_event_payment_events from public,anon,authenticated;
 grant select on public.member_event_payment_events to authenticated;
+DROP POLICY IF EXISTS "Admins read event payment audit" ON public.member_event_payment_events;
 create policy "Admins read event payment audit" on public.member_event_payment_events
   for select to authenticated using(public.is_admin());
 grant all on public.member_event_payment_events to service_role;
@@ -204,9 +211,9 @@ begin
   if account_email is null then raise exception 'Confirm your account email before payment'; end if;
   new_id:=gen_random_uuid();ref:='ACPNE-'||replace(new_id::text,'-','');
   insert into public.member_event_payments(id,event_id,user_id,payment_method,amount_kobo,payer_email,provider_reference)
-    values(new_id,target_event,auth.uid(),payment_kind,e.fee_amount_kobo,account_email,ref);
+    values(new_id,target_event,auth.uid(),payment_kind,e.fee_amount_kobo,account_email,ref) ON CONFLICT DO NOTHING;
   insert into public.member_event_payment_events(payment_id,actor_id,action,detail)
-    values(new_id,auth.uid(),'payment_created',jsonb_build_object('event_id',target_event,'amount_kobo',e.fee_amount_kobo,'method',payment_kind));
+    values(new_id,auth.uid(),'payment_created',jsonb_build_object('event_id',target_event,'amount_kobo',e.fee_amount_kobo,'method',payment_kind)) ON CONFLICT DO NOTHING;
   return jsonb_build_object('payment_id',new_id,'amount_kobo',e.fee_amount_kobo,'email',account_email,'reference',ref,'currency','NGN');
 end $$;
 revoke all on function public.create_member_event_payment(uuid,text) from public,anon;
@@ -221,7 +228,7 @@ begin
   if proof_path not like auth.uid()::text||'/'||target_payment::text||'/%' then raise exception 'Invalid proof location'; end if;
   if not exists(select 1 from storage.objects where bucket_id='member-event-payment-proofs' and name=proof_path) then raise exception 'Payment proof file was not found'; end if;
   update public.member_event_payments set proof_object_path=proof_path,status='manual_pending',updated_at=now() where id=target_payment;
-  insert into public.member_event_payment_events(payment_id,actor_id,action) values(target_payment,auth.uid(),'proof_submitted');
+  insert into public.member_event_payment_events(payment_id,actor_id,action) values(target_payment,auth.uid(),'proof_submitted') ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.submit_member_event_payment_proof(uuid,text) from public,anon;
 grant execute on function public.submit_member_event_payment_proof(uuid,text) to authenticated;
@@ -232,7 +239,7 @@ begin
   update public.member_event_payments set status='failed',updated_at=now()
   where id=target_payment and user_id=auth.uid() and payment_method='paystack' and status='pending';
   if not found then raise exception 'Payment cannot be marked failed'; end if;
-  insert into public.member_event_payment_events(payment_id,actor_id,action) values(target_payment,auth.uid(),'paystack_initialization_failed');
+  insert into public.member_event_payment_events(payment_id,actor_id,action) values(target_payment,auth.uid(),'paystack_initialization_failed') ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.fail_member_event_payment(uuid) from public,anon;
 grant execute on function public.fail_member_event_payment(uuid) to authenticated;
@@ -245,7 +252,7 @@ begin
   update public.member_event_payments set status='failed',updated_at=now()
     where provider_reference=provider_ref and payment_method='paystack' and status='pending' returning id into payment_id;
   if payment_id is not null then insert into public.member_event_payment_events(payment_id,action,detail)
-    values(payment_id,'paystack_failed',jsonb_build_object('provider_status',provider_status)); end if;
+    values(payment_id,'paystack_failed',jsonb_build_object('provider_status',provider_status)) ON CONFLICT DO NOTHING; end if;
 end $$;
 revoke all on function public.fail_paystack_member_event_payment(text,text) from public,anon,authenticated;
 grant execute on function public.fail_paystack_member_event_payment(text,text) to service_role;
@@ -261,7 +268,7 @@ begin
   if p.status<>'pending' or p.payment_method<>'paystack' or p.amount_kobo<>verified_amount or verified_currency<>'NGN' then raise exception 'Verified transaction does not match payment'; end if;
   next_receipt:='ACPN-E-'||lpad(nextval('public.member_event_receipt_seq')::text,8,'0');
   update public.member_event_payments set status='paid',provider_transaction_id=provider_txn,receipt_number=next_receipt,paid_at=now(),updated_at=now() where id=p.id;
-  insert into public.member_event_payment_events(payment_id,action,detail) values(p.id,'paystack_confirmed',jsonb_build_object('receipt_number',next_receipt,'transaction_id',provider_txn));
+  insert into public.member_event_payment_events(payment_id,action,detail) values(p.id,'paystack_confirmed',jsonb_build_object('receipt_number',next_receipt,'transaction_id',provider_txn)) ON CONFLICT DO NOTHING;
   return true;
 end $$;
 revoke all on function public.confirm_paystack_member_event_payment(text,text,integer,text) from public,anon,authenticated;
@@ -278,7 +285,7 @@ begin
   if approved then next_receipt:='ACPN-E-'||lpad(nextval('public.member_event_receipt_seq')::text,8,'0');status_value:='paid';
     update public.member_event_payments set status='paid',receipt_number=next_receipt,paid_at=now(),review_note=trim(note),reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=target_payment;
   else status_value:='rejected';update public.member_event_payments set status='rejected',review_note=trim(note),reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=target_payment;end if;
-  insert into public.member_event_payment_events(payment_id,actor_id,action,detail) values(target_payment,auth.uid(),'manual_payment_reviewed',jsonb_build_object('approved',approved,'receipt_number',next_receipt,'note',trim(note)));
+  insert into public.member_event_payment_events(payment_id,actor_id,action,detail) values(target_payment,auth.uid(),'manual_payment_reviewed',jsonb_build_object('approved',approved,'receipt_number',next_receipt,'note',trim(note))) ON CONFLICT DO NOTHING;
   return status_value;
 end $$;
 revoke all on function public.review_member_event_payment(uuid,boolean,text) from public,anon;
@@ -287,15 +294,17 @@ grant execute on function public.review_member_event_payment(uuid,boolean,text) 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('member-event-payment-proofs','member-event-payment-proofs',false,5242880,array['application/pdf','image/jpeg','image/png'])
 on conflict(id) do update set public=false,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
+DROP POLICY IF EXISTS "Members upload event proof into their own payment folder" ON storage.objects;
 create policy "Members upload event proof into their own payment folder" on storage.objects
   for insert to authenticated with check(bucket_id='member-event-payment-proofs' and (storage.foldername(name))[1]=auth.uid()::text and exists(
     select 1 from public.member_event_payments p where p.id::text=(storage.foldername(name))[2] and p.user_id=auth.uid() and p.status='pending' and p.payment_method in ('manual_transfer','pos')
   ));
+DROP POLICY IF EXISTS "Members and admins read event payment proof" ON storage.objects;
 create policy "Members and admins read event payment proof" on storage.objects
   for select to authenticated using(bucket_id='member-event-payment-proofs' and ((storage.foldername(name))[1]=auth.uid()::text or public.is_admin()));
 
-create sequence public.member_event_certificate_seq;
-create table public.member_event_certificates (
+CREATE SEQUENCE IF NOT EXISTS public.member_event_certificate_seq;
+CREATE TABLE IF NOT EXISTS public.member_event_certificates (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.member_events(id) on delete restrict,
   user_id uuid not null references public.member_profiles(user_id) on delete restrict,
@@ -308,6 +317,7 @@ create table public.member_event_certificates (
 alter table public.member_event_certificates enable row level security;
 revoke all on public.member_event_certificates from public,anon,authenticated;
 grant select on public.member_event_certificates to authenticated;
+DROP POLICY IF EXISTS "Members read own certificates and admins read all" ON public.member_event_certificates;
 create policy "Members read own certificates and admins read all" on public.member_event_certificates
   for select to authenticated using(user_id=auth.uid() or public.is_admin());
 grant all on public.member_event_certificates to service_role;

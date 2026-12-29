@@ -9,12 +9,14 @@ grant update(pharmacy_id,category,registered,scheme_name,programme_name,programm
   on public.member_programme_affiliations to authenticated;
 
 drop policy if exists "Members add their own programme records" on public.member_programme_affiliations;
+DROP POLICY IF EXISTS "Members add their own programme records" ON public.member_programme_affiliations;
 create policy "Members add their own programme records"
   on public.member_programme_affiliations for insert to authenticated
   with check (user_id=auth.uid() and (pharmacy_id is null or exists(
     select 1 from public.member_pharmacies b where b.id=pharmacy_id and b.owner_user_id=auth.uid()
   )));
 drop policy if exists "Members edit own programme details and admins manage all" on public.member_programme_affiliations;
+DROP POLICY IF EXISTS "Members edit own programme details and admins manage all" ON public.member_programme_affiliations;
 create policy "Members edit own programme details and admins manage all"
   on public.member_programme_affiliations for update to authenticated
   using (user_id=auth.uid() or public.is_admin())
@@ -41,7 +43,7 @@ begin
 end $$;
 
 drop function public.admin_member_programme_report(text,text,text,text,text,text,text,text,integer,integer);
-create function public.admin_member_programme_report(
+CREATE OR REPLACE FUNCTION public.admin_member_programme_report(
   category_filter text default '', scheme_filter text default '', programme_filter text default '',
   zone_filter text default '', lga_filter text default '', lcda_filter text default '',
   status_filter text default '', verified_filter text default '', page_size integer default 100, page_offset integer default 0

@@ -1,8 +1,8 @@
 -- Store approved Meta WhatsApp template names and locale per campaign.
 -- Existing Termii template IDs are retained for historical campaign review.
 alter table public.messaging_campaigns
-  add column whatsapp_template_name text not null default '' check(length(whatsapp_template_name)<=200),
-  add column whatsapp_template_language text not null default 'en_US' check(length(whatsapp_template_language) between 2 and 20);
+  ADD COLUMN IF NOT EXISTS whatsapp_template_name text not null default '' check(length(whatsapp_template_name)<=200),
+  ADD COLUMN IF NOT EXISTS whatsapp_template_language text not null default 'en_US' check(length(whatsapp_template_language) between 2 and 20);
 
 revoke insert (title,subject,body,channels,zone,whatsapp_template_id,whatsapp_variables,scheduled_at)
   on public.messaging_campaigns from authenticated;

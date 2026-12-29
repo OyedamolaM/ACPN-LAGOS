@@ -5,16 +5,20 @@ on conflict (id) do update set public = false, file_size_limit = excluded.file_s
   allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Admins view ACPN admin assets" on storage.objects;
+DROP POLICY IF EXISTS "Admins view ACPN admin assets" ON storage.objects;
 create policy "Admins view ACPN admin assets" on storage.objects
   for select to authenticated using (bucket_id = 'acpn-admin-assets' and public.is_admin());
 drop policy if exists "Admins add ACPN admin assets" on storage.objects;
+DROP POLICY IF EXISTS "Admins add ACPN admin assets" ON storage.objects;
 create policy "Admins add ACPN admin assets" on storage.objects
   for insert to authenticated with check (bucket_id = 'acpn-admin-assets' and public.is_admin());
 drop policy if exists "Admins update ACPN admin assets" on storage.objects;
+DROP POLICY IF EXISTS "Admins update ACPN admin assets" ON storage.objects;
 create policy "Admins update ACPN admin assets" on storage.objects
   for update to authenticated using (bucket_id = 'acpn-admin-assets' and public.is_admin())
   with check (bucket_id = 'acpn-admin-assets' and public.is_admin());
 drop policy if exists "Admins remove ACPN admin assets" on storage.objects;
+DROP POLICY IF EXISTS "Admins remove ACPN admin assets" ON storage.objects;
 create policy "Admins remove ACPN admin assets" on storage.objects
   for delete to authenticated using (bucket_id = 'acpn-admin-assets' and public.is_admin());
 

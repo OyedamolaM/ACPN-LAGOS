@@ -1,7 +1,7 @@
 -- Review email delivery between batches on the same day. No scheduler changes.
 alter table public.messaging_email_controls
-  add column batch_size integer not null default 100 check(batch_size between 10 and 500),
-  add column review_minutes integer not null default 5 check(review_minutes between 1 and 60);
+  ADD COLUMN IF NOT EXISTS batch_size integer not null default 100 check(batch_size between 10 and 500),
+  ADD COLUMN IF NOT EXISTS review_minutes integer not null default 5 check(review_minutes between 1 and 60);
 alter table public.messaging_email_controls alter column daily_limit set default 1000;
 alter table public.messaging_email_controls alter column warmup_enabled set default false;
 -- Upgrade untouched defaults; preserve any explicitly saved administrator policy.
@@ -10,7 +10,7 @@ update public.messaging_email_controls set daily_limit=least(1000,maximum_limit)
 update public.messaging_email_days set allowance=(select daily_limit from public.messaging_email_controls where id)
   where day=(now() at time zone 'Africa/Lagos')::date;
 
-create table public.messaging_email_batches (
+CREATE TABLE IF NOT EXISTS public.messaging_email_batches (
   id uuid primary key default gen_random_uuid(),
   size integer not null check(size between 10 and 500),
   review_minutes integer not null check(review_minutes between 1 and 60),
@@ -19,16 +19,17 @@ create table public.messaging_email_batches (
   last_reserved_at timestamptz not null default now(),
   released_at timestamptz
 );
-create unique index messaging_one_open_email_batch on public.messaging_email_batches((true)) where released_at is null;
-alter table public.messaging_outbox add column email_batch_id uuid references public.messaging_email_batches(id);
-create index messaging_email_batch_messages on public.messaging_outbox(email_batch_id) where email_batch_id is not null;
+CREATE unique INDEX IF NOT EXISTS messaging_one_open_email_batch on public.messaging_email_batches((true)) where released_at is null;
+alter table public.messaging_outbox ADD COLUMN IF NOT EXISTS email_batch_id uuid references public.messaging_email_batches(id);
+CREATE INDEX IF NOT EXISTS messaging_email_batch_messages on public.messaging_outbox(email_batch_id) where email_batch_id is not null;
 alter table public.messaging_email_batches enable row level security;
 revoke all on public.messaging_email_batches from public,anon,authenticated;
 grant select on public.messaging_email_batches to authenticated;
 grant all on public.messaging_email_batches to service_role;
+DROP POLICY IF EXISTS "Member admins read email batch checks" ON public.messaging_email_batches;
 create policy "Member admins read email batch checks" on public.messaging_email_batches for select to authenticated using(public.is_admin());
 
-create function public.messaging_email_batch_status()
+CREATE OR REPLACE FUNCTION public.messaging_email_batch_status()
 returns jsonb language sql stable security invoker set search_path=public as $$
   select jsonb_build_object('id',b.id,'size',b.size,'used',b.used,
     'review_after',b.last_reserved_at+make_interval(mins=>b.review_minutes),
@@ -46,7 +47,7 @@ $$;
 revoke all on function public.messaging_email_batch_status() from public;
 grant execute on function public.messaging_email_batch_status() to authenticated,service_role;
 
-create function public.messaging_email_check_batch()
+CREATE OR REPLACE FUNCTION public.messaging_email_check_batch()
 returns void language plpgsql security definer set search_path=public as $$
 declare s public.messaging_email_controls; b public.messaging_email_batches; m jsonb; reason text;
 begin
@@ -61,13 +62,13 @@ begin
   end if;
   if reason is not null then
     update public.messaging_email_controls set paused=true,pause_reason=reason,updated_at=now() where id;
-    insert into public.messaging_email_control_events(action,detail) values('batch_safety_pause',jsonb_build_object('reason',reason,'batch',m));
+    insert into public.messaging_email_control_events(action,detail) values('batch_safety_pause',jsonb_build_object('reason',reason,'batch',m)) ON CONFLICT DO NOTHING;
   elsif b.used>=b.size and now()>=b.last_reserved_at+make_interval(mins=>b.review_minutes)
     and (m->>'in_flight')::integer=0 and (m->>'delivered')::integer>=ceil(b.used*0.8)
     and (m->>'failure_rate')::numeric<s.bounce_percent and (m->>'complaint_rate')::numeric<s.complaint_percent
   then
     update public.messaging_email_batches set released_at=now() where id=b.id;
-    insert into public.messaging_email_control_events(action,detail) values('batch_passed',jsonb_build_object('batch',m));
+    insert into public.messaging_email_control_events(action,detail) values('batch_passed',jsonb_build_object('batch',m)) ON CONFLICT DO NOTHING;
   end if;
 end $$;
 revoke all on function public.messaging_email_check_batch() from public,anon,authenticated;
@@ -129,7 +130,7 @@ begin
     end if;
   else raise exception 'Unknown email control action'; end if;
   insert into public.messaging_email_control_events(actor,action,detail)
-    values(auth.uid(),action,jsonb_build_object('options',options,'note',note,'previous',to_jsonb(s)));
+    values(auth.uid(),action,jsonb_build_object('options',options,'note',note,'previous',to_jsonb(s))) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.messaging_update_email_controls(text,jsonb,text) from public;
 grant execute on function public.messaging_update_email_controls(text,jsonb,text) to authenticated;

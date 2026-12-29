@@ -1,6 +1,8 @@
 -- Keep full imported names and copy them into member profiles without truncation.
 alter table public.member_registry_2026
   drop constraint if exists member_registry_2026_full_name_check;
+ALTER TABLE public.member_registry_2026 DROP CONSTRAINT IF EXISTS member_registry_2026_full_name_check;
+ALTER TABLE public.member_registry_2026 DROP CONSTRAINT IF EXISTS member_registry_2026_full_name_check;
 alter table public.member_registry_2026
   add constraint member_registry_2026_full_name_check check (length(trim(full_name)) > 0);
 alter table public.member_profiles

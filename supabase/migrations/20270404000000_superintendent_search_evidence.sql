@@ -1,9 +1,11 @@
-alter table public.superintendent_appointments add column evidence_path text;
+alter table public.superintendent_appointments ADD COLUMN IF NOT EXISTS evidence_path text;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('superintendent-evidence','superintendent-evidence',false,5242880,array['application/pdf','image/jpeg','image/png'])
 on conflict (id) do nothing;
+DROP POLICY IF EXISTS "Upload own superintendent evidence" ON storage.objects;
 create policy "Upload own superintendent evidence" on storage.objects for insert to authenticated
   with check (bucket_id='superintendent-evidence' and (storage.foldername(name))[1]=auth.uid()::text);
+DROP POLICY IF EXISTS "Admins read superintendent evidence" ON storage.objects;
 create policy "Admins read superintendent evidence" on storage.objects for select to authenticated
   using (bucket_id='superintendent-evidence' and public.is_admin());
 
@@ -19,7 +21,7 @@ language sql stable security definer set search_path=public as $$
   order by p.premise_name limit 20;
 $$;
 
-create function public.attach_superintendent_evidence(target uuid, for_year int, path text)
+CREATE OR REPLACE FUNCTION public.attach_superintendent_evidence(target uuid, for_year int, path text)
 returns void language plpgsql security definer set search_path=public as $$
 begin
   if split_part(path,'/',1) <> auth.uid()::text then raise exception 'Invalid file'; end if;
@@ -27,13 +29,13 @@ begin
   where pharmacy_id=target and year=for_year and user_id=auth.uid() and status='pending';
 end; $$;
 
-create function public.superintendent_evidence()
+CREATE OR REPLACE FUNCTION public.superintendent_evidence()
 returns table(id uuid, evidence_path text) language sql stable security definer set search_path=public as $$
   select a.id, a.evidence_path from superintendent_appointments a where a.evidence_path is not null and is_admin();
 $$;
 
 -- Tells a holder that a change was requested, without naming the requester.
-create function public.my_change_requests()
+CREATE OR REPLACE FUNCTION public.my_change_requests()
 returns table(premise_name text, year int) language sql stable security definer set search_path=public as $$
   select distinct p.premise_name::text, h.year::int from superintendent_appointments h
   join superintendent_appointments r on r.pharmacy_id=h.pharmacy_id and r.year=h.year and r.status='pending' and r.user_id<>h.user_id

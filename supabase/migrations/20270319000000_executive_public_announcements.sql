@@ -1,6 +1,7 @@
 -- Give active executives a scoped path to publish official public notices.
 grant select (created_by) on public.chapter_announcements to authenticated;
 
+DROP POLICY IF EXISTS "Executives read notices they created" ON public.chapter_announcements;
 create policy "Executives read notices they created"
   on public.chapter_announcements for select to authenticated
   using (created_by=auth.uid() and exists(
@@ -40,7 +41,7 @@ begin
     action_name:=case when current_notice.status=notice_status then 'updated' when notice_status='published' then 'published'
       when notice_status='archived' then 'archived' else 'unpublished' end;
   end if;
-  insert into public.chapter_announcement_events(announcement_id,actor_id,action) values(saved_id,auth.uid(),action_name);
+  insert into public.chapter_announcement_events(announcement_id,actor_id,action) values(saved_id,auth.uid(),action_name) ON CONFLICT DO NOTHING;
   return saved_id;
 end $$;
 revoke all on function public.save_chapter_announcement(uuid,text,text,text,text,text) from public,anon;

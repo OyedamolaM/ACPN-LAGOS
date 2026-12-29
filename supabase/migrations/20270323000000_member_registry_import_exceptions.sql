@@ -1,6 +1,6 @@
 -- Keep invalid or duplicate master-roster rows visible for administrator
 -- follow-up instead of discarding the upload preview after import.
-create table public.member_registry_import_exceptions (
+CREATE TABLE IF NOT EXISTS public.member_registry_import_exceptions (
   id uuid primary key default gen_random_uuid(),
   source_file text not null check (char_length(source_file) between 1 and 200),
   row_number integer not null check (row_number > 0),
@@ -17,6 +17,7 @@ create table public.member_registry_import_exceptions (
 alter table public.member_registry_import_exceptions enable row level security;
 revoke all on public.member_registry_import_exceptions from public,anon,authenticated;
 grant select on public.member_registry_import_exceptions to authenticated;
+DROP POLICY IF EXISTS "Admins view roster import exceptions" ON public.member_registry_import_exceptions;
 create policy "Admins view roster import exceptions" on public.member_registry_import_exceptions
   for select to authenticated using (public.is_admin());
 

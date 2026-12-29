@@ -1,5 +1,5 @@
 -- Levies already paid according to the uploaded ACPN list (one row per pharmacist and premises).
-create table public.member_roster_levies (
+CREATE TABLE IF NOT EXISTS public.member_roster_levies (
   record_key text not null,
   membership_year smallint not null check (membership_year between 2026 and 2100),
   pcn_number text not null default '',
@@ -15,10 +15,11 @@ create table public.member_roster_levies (
 alter table public.member_roster_levies enable row level security;
 revoke all on public.member_roster_levies from public, anon, authenticated;
 grant select on public.member_roster_levies to authenticated;
+DROP POLICY IF EXISTS "Admins view roster levies" ON public.member_roster_levies;
 create policy "Admins view roster levies" on public.member_roster_levies
   for select to authenticated using (public.is_admin());
 
-create function public.admin_import_roster_levies(import_rows jsonb)
+CREATE OR REPLACE FUNCTION public.admin_import_roster_levies(import_rows jsonb)
 returns integer language plpgsql security definer set search_path = public as $$
 declare saved integer;
 begin
@@ -49,7 +50,7 @@ revoke all on function public.admin_import_roster_levies(jsonb) from public, ano
 grant execute on function public.admin_import_roster_levies(jsonb) to authenticated;
 
 -- A member sees only rows for the roster record they have claimed.
-create function public.my_roster_levies()
+CREATE OR REPLACE FUNCTION public.my_roster_levies()
 returns setof public.member_roster_levies language sql stable security definer set search_path = public as $$
   select l.* from public.member_roster_levies l
   join public.member_registry_2026 r on r.pcn_number = l.pcn_number

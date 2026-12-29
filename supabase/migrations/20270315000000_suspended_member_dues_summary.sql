@@ -1,4 +1,4 @@
-﻿-- Return only the signed-in suspended member's current-year branch dues summary.
+-- Return only the signed-in suspended member's current-year branch dues summary.
 -- This is informational; it never changes member status or applies suspension.
 create or replace function public.member_suspension_dues_summary()
 returns jsonb language plpgsql stable security definer set search_path=public as $$

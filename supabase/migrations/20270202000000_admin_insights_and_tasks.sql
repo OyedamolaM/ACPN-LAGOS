@@ -6,6 +6,7 @@ create table if not exists public.admin_roles (
 alter table public.admin_roles enable row level security;
 revoke all on public.admin_roles from anon, authenticated;
 grant select on public.admin_roles to authenticated;
+DROP POLICY IF EXISTS "Admins can read their own role" ON public.admin_roles;
 create policy "Admins can read their own role" on public.admin_roles for select to authenticated using (user_id = auth.uid());
 
 create or replace function public.is_admin()
@@ -15,6 +16,7 @@ revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to authenticated;
 
 grant select on public.preconference_responses to authenticated;
+DROP POLICY IF EXISTS "Admins can review member responses" ON public.preconference_responses;
 create policy "Admins can review member responses" on public.preconference_responses
   for select to authenticated using (public.is_admin());
 
@@ -39,9 +41,13 @@ revoke all on public.during_conference_responses, public.post_conference_respons
 grant insert (overall_rating,session_usefulness,comment,support_needed) on public.during_conference_responses to anon;
 grant insert (overall_rating,would_recommend,most_valuable,improvement_suggestion,future_topics) on public.post_conference_responses to anon;
 grant select on public.during_conference_responses, public.post_conference_responses to authenticated;
+DROP POLICY IF EXISTS "Public can submit during feedback" ON public.during_conference_responses;
 create policy "Public can submit during feedback" on public.during_conference_responses for insert to anon with check (true);
+DROP POLICY IF EXISTS "Public can submit post feedback" ON public.post_conference_responses;
 create policy "Public can submit post feedback" on public.post_conference_responses for insert to anon with check (true);
+DROP POLICY IF EXISTS "Admins can review during feedback" ON public.during_conference_responses;
 create policy "Admins can review during feedback" on public.during_conference_responses for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Admins can review post feedback" ON public.post_conference_responses;
 create policy "Admins can review post feedback" on public.post_conference_responses for select to authenticated using (public.is_admin());
 
 create table if not exists public.partner_feedback_responses (
@@ -57,6 +63,7 @@ create table if not exists public.partner_feedback_responses (
 alter table public.partner_feedback_responses enable row level security;
 revoke all on public.partner_feedback_responses from anon, authenticated;
 grant insert (organization_type,event_year,overall_rating,value_received,logistics_rating,improvement_suggestion,future_interest) on public.partner_feedback_responses to anon;
+DROP POLICY IF EXISTS "Partners can submit partner feedback" ON public.partner_feedback_responses;
 create policy "Partners can submit partner feedback" on public.partner_feedback_responses for insert to anon with check (true);
 
 create or replace function public.is_partner_admin()
@@ -65,6 +72,7 @@ as $$ select exists (select 1 from public.admin_roles where user_id = auth.uid()
 revoke all on function public.is_partner_admin() from public;
 grant execute on function public.is_partner_admin() to authenticated;
 grant select on public.partner_feedback_responses to authenticated;
+DROP POLICY IF EXISTS "Partner analysts can review partner feedback" ON public.partner_feedback_responses;
 create policy "Partner analysts can review partner feedback" on public.partner_feedback_responses
   for select to authenticated using (public.is_partner_admin());
 
@@ -83,7 +91,9 @@ create table if not exists public.feedback_analyses (
 alter table public.feedback_analyses enable row level security;
 revoke all on public.feedback_analyses from anon, authenticated;
 grant select, insert on public.feedback_analyses to authenticated;
+DROP POLICY IF EXISTS "Admins can read feedback analysis" ON public.feedback_analyses;
 create policy "Admins can read feedback analysis" on public.feedback_analyses for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Admins can save feedback analysis" ON public.feedback_analyses;
 create policy "Admins can save feedback analysis" on public.feedback_analyses for insert to authenticated with check (public.is_admin());
 
 create table if not exists public.improvement_tasks (
@@ -102,8 +112,11 @@ create table if not exists public.improvement_tasks (
 alter table public.improvement_tasks enable row level security;
 revoke all on public.improvement_tasks from anon, authenticated;
 grant select, insert, update on public.improvement_tasks to authenticated;
+DROP POLICY IF EXISTS "Admins can read tasks" ON public.improvement_tasks;
 create policy "Admins can read tasks" on public.improvement_tasks for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Admins can create tasks" ON public.improvement_tasks;
 create policy "Admins can create tasks" on public.improvement_tasks for insert to authenticated with check (public.is_admin() and created_by = auth.uid());
+DROP POLICY IF EXISTS "Admins can update tasks" ON public.improvement_tasks;
 create policy "Admins can update tasks" on public.improvement_tasks for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
 create table if not exists public.task_activity (
@@ -118,6 +131,7 @@ create table if not exists public.task_activity (
 alter table public.task_activity enable row level security;
 revoke all on public.task_activity from anon, authenticated;
 grant select on public.task_activity to authenticated;
+DROP POLICY IF EXISTS "Admins can read task history" ON public.task_activity;
 create policy "Admins can read task history" on public.task_activity for select to authenticated using (public.is_admin());
 
 create or replace function public.record_task_activity()
@@ -125,18 +139,20 @@ returns trigger language plpgsql security definer set search_path = public
 as $$
 begin
   if tg_op = 'INSERT' then
-    insert into public.task_activity(task_id, actor_id, action, after_state) values (new.id, auth.uid(), 'created', to_jsonb(new));
+    insert into public.task_activity(task_id, actor_id, action, after_state) values (new.id, auth.uid(), 'created', to_jsonb(new)) ON CONFLICT DO NOTHING;
     return new;
   end if;
   insert into public.task_activity(task_id, actor_id, action, before_state, after_state)
-    values (new.id, auth.uid(), 'updated', to_jsonb(old), to_jsonb(new));
+    values (new.id, auth.uid(), 'updated', to_jsonb(old), to_jsonb(new)) ON CONFLICT DO NOTHING;
   return new;
 end; $$;
+DROP TRIGGER IF EXISTS improvement_task_activity ON public.improvement_tasks;
 create trigger improvement_task_activity after insert or update on public.improvement_tasks
 for each row execute function public.record_task_activity();
 
 create or replace function public.set_task_updated_at()
 returns trigger language plpgsql set search_path = public
 as $$ begin new.updated_at = now(); return new; end; $$;
+DROP TRIGGER IF EXISTS improvement_task_updated_at ON public.improvement_tasks;
 create trigger improvement_task_updated_at before update on public.improvement_tasks
 for each row execute function public.set_task_updated_at();

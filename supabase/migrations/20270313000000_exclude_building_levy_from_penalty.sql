@@ -66,13 +66,13 @@ begin
     new_id,auth.uid(),branch.id,branch.premise_name,branch.premise_address,rate_year,trim(branch.zone),current_email,
     r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,building_levy,
     extra_levies,snapshot,penalty,total_base+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference
-  );
+  ) ON CONFLICT DO NOTHING;
   insert into public.member_dues_payment_events(payment_id,actor_id,action,detail)
   values(new_id,auth.uid(),'payment_created',jsonb_build_object(
     'method',payment_kind,'year',rate_year,'pharmacy_id',branch.id,'practice_type',branch.practice_type,
     'levies',snapshot,'penalty_basis_kobo',annual_base,'national_zonal_building_and_additional_levies_excluded_from_penalty',r.national_amount_kobo+r.zonal_amount_kobo+building_levy+extra_levies,
     'amount_kobo',total_base+penalty
-  ));
+  )) ON CONFLICT DO NOTHING;
   return jsonb_build_object(
     'payment_id',new_id,'reference',new_reference,'amount_kobo',total_base+penalty,
     'email',current_email,'currency','NGN','due_date',r.due_date,'penalty_kobo',penalty

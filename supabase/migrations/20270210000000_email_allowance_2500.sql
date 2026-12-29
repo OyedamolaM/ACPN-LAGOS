@@ -21,4 +21,4 @@ insert into public.messaging_email_control_events(action,detail)
 values ('allowance_2500',jsonb_build_object(
   'daily_limit',2500,
   'note','Configured for the 2,500-member audience. Usage and batch checkpoints preserved.'
-));
+)) ON CONFLICT DO NOTHING;

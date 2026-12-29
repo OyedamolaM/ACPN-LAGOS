@@ -1,4 +1,4 @@
-create table public.premises_reports (
+CREATE TABLE IF NOT EXISTS public.premises_reports (
   id uuid primary key default gen_random_uuid(),
   report_number text not null unique default ('ACPN-RPT-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,12))),
   premise_name text not null check(char_length(trim(premise_name)) between 2 and 200),
@@ -13,14 +13,15 @@ create table public.premises_reports (
   created_at timestamptz not null default now(),
   check((latitude is null and longitude is null) or (latitude between 6.0 and 6.8 and longitude between 2.6 and 4.0))
 );
-create index premises_reports_queue on public.premises_reports(status,created_at desc);
+CREATE INDEX IF NOT EXISTS premises_reports_queue on public.premises_reports(status,created_at desc);
 alter table public.premises_reports enable row level security;
 revoke all on public.premises_reports from public,anon,authenticated;
 grant select on public.premises_reports to authenticated;
+DROP POLICY IF EXISTS "Admins can review premises reports" ON public.premises_reports;
 create policy "Admins can review premises reports" on public.premises_reports for select to authenticated using(public.is_admin());
 grant all on public.premises_reports to service_role;
 
-create table public.premises_report_events (
+CREATE TABLE IF NOT EXISTS public.premises_report_events (
   id bigint generated always as identity primary key,
   report_id uuid not null references public.premises_reports(id) on delete restrict,
   actor_id uuid references auth.users(id),
@@ -32,6 +33,7 @@ create table public.premises_report_events (
 alter table public.premises_report_events enable row level security;
 revoke all on public.premises_report_events from public,anon,authenticated;
 grant select on public.premises_report_events to authenticated;
+DROP POLICY IF EXISTS "Admins read premises report audit" ON public.premises_report_events;
 create policy "Admins read premises report audit" on public.premises_report_events
   for select to authenticated using(public.is_admin());
 grant all on public.premises_report_events to service_role;
@@ -41,11 +43,12 @@ returns trigger language plpgsql security definer set search_path=public as $$
 begin
   if new.status is distinct from old.status or new.admin_note is distinct from old.admin_note then
     insert into public.premises_report_events(report_id,actor_id,previous_status,new_status,note)
-      values(new.id,auth.uid(),old.status,new.status,new.admin_note);
+      values(new.id,auth.uid(),old.status,new.status,new.admin_note) ON CONFLICT DO NOTHING;
   end if;
   return new;
 end $$;
 revoke all on function public.audit_premises_report_update() from public,anon,authenticated;
+DROP TRIGGER IF EXISTS audit_premises_report_changes ON public.premises_reports;
 create trigger audit_premises_report_changes after update on public.premises_reports
   for each row execute function public.audit_premises_report_update();
 

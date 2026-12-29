@@ -24,6 +24,8 @@ where lower(trim(zone_position)) not in ('','past_zc','current_zc','past_zs','cu
 
 alter table public.member_profiles
   drop constraint if exists member_profiles_zone_position_allowed;
+ALTER TABLE public.member_profiles DROP CONSTRAINT IF EXISTS member_profiles_zone_position_allowed;
+ALTER TABLE public.member_profiles DROP CONSTRAINT IF EXISTS member_profiles_zone_position_allowed;
 alter table public.member_profiles
   add constraint member_profiles_zone_position_allowed
   check (zone_position in ('','past_zc','current_zc','past_zs','current_zs','other'));

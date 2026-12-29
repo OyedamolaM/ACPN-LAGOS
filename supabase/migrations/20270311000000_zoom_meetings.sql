@@ -6,8 +6,12 @@ do $$ declare c record; begin
     execute format('alter table public.member_events drop constraint %I',c.conname);
   end loop;
 end $$;
+ALTER TABLE public.member_events DROP CONSTRAINT IF EXISTS member_events_access_scope_allowed;
+ALTER TABLE public.member_events DROP CONSTRAINT IF EXISTS member_events_access_scope_allowed;
 alter table public.member_events add constraint member_events_access_scope_allowed
   check(access_scope in ('all_members','zone','member_class','practice_role','official_role'));
+ALTER TABLE public.member_events DROP CONSTRAINT IF EXISTS member_events_access_value_required;
+ALTER TABLE public.member_events DROP CONSTRAINT IF EXISTS member_events_access_value_required;
 alter table public.member_events add constraint member_events_access_value_required
   check(access_scope='all_members' or char_length(trim(access_value))>0);
 
@@ -17,6 +21,8 @@ do $$ declare c record; begin
     execute format('alter table public.member_events drop constraint %I',c.conname);
   end loop;
 end $$;
+ALTER TABLE public.member_events DROP CONSTRAINT IF EXISTS member_events_virtual_link_required;
+ALTER TABLE public.member_events DROP CONSTRAINT IF EXISTS member_events_virtual_link_required;
 alter table public.member_events add constraint member_events_virtual_link_required
   check(mode='physical' or event_type='meeting' or char_length(trim(meeting_url))>0);
 

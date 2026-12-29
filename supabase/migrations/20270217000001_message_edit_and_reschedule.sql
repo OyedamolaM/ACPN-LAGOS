@@ -5,6 +5,7 @@ grant update (
 ) on public.messaging_campaigns to authenticated;
 
 drop policy if exists "Admins edit message drafts" on public.messaging_campaigns;
+DROP POLICY IF EXISTS "Admins edit message drafts" ON public.messaging_campaigns;
 create policy "Admins edit message drafts" on public.messaging_campaigns
   for update to authenticated
   using (public.is_admin() and status = 'draft')
@@ -12,6 +13,7 @@ create policy "Admins edit message drafts" on public.messaging_campaigns
 
 grant update (phone) on public.messaging_contacts to authenticated;
 drop policy if exists "Admins edit member phone numbers" on public.messaging_contacts;
+DROP POLICY IF EXISTS "Admins edit member phone numbers" ON public.messaging_contacts;
 create policy "Admins edit member phone numbers" on public.messaging_contacts
   for update to authenticated using (public.is_admin()) with check (public.is_admin());
 

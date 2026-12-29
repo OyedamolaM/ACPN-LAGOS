@@ -21,8 +21,7 @@ begin
   return result;
 end $$;
 
-drop function if exists public.search_member_directory(text,text,text,text,integer,integer);
-create function public.search_member_directory(
+CREATE OR REPLACE FUNCTION public.search_member_directory(
   search_text text default '', zone_filter text default '', lga_filter text default '',
   practice_filter text default '', page_size integer default 25, page_offset integer default 0,
   lcda_filter text default ''

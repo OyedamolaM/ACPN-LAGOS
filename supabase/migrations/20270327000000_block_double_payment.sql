@@ -15,5 +15,6 @@ begin
   return new;
 end; $$;
 drop trigger if exists block_recorded_dues_payment on public.member_dues_payments;
+DROP TRIGGER IF EXISTS block_recorded_dues_payment ON public.member_dues_payments;
 create trigger block_recorded_dues_payment before insert on public.member_dues_payments
   for each row execute function public.block_recorded_dues_payment();

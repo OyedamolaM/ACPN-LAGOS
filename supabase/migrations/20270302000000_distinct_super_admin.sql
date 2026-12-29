@@ -1,12 +1,13 @@
 -- Keep existing administrators operational, while giving the first existing
 -- administrator a separate Super Admin marker for governance assignments.
-create table public.super_admin_roles (
+CREATE TABLE IF NOT EXISTS public.super_admin_roles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
 alter table public.super_admin_roles enable row level security;
 revoke all on public.super_admin_roles from public, anon, authenticated;
 grant select on public.super_admin_roles to authenticated;
+DROP POLICY IF EXISTS "Super admins can see their own marker" ON public.super_admin_roles;
 create policy "Super admins can see their own marker"
   on public.super_admin_roles for select to authenticated using (user_id=auth.uid());
 
@@ -29,6 +30,7 @@ as $$ select auth.uid() is not null and exists(
 revoke all on function public.is_super_admin() from public, anon;
 grant execute on function public.is_super_admin() to authenticated;
 
+DROP POLICY IF EXISTS "Super admins can review administrator role assignments" ON public.admin_roles;
 create policy "Super admins can review administrator role assignments"
   on public.admin_roles for select to authenticated using (public.is_super_admin());
 

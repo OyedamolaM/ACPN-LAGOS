@@ -1,4 +1,4 @@
-create function public.admin_pending_approvals()
+CREATE OR REPLACE FUNCTION public.admin_pending_approvals()
 returns table(kind text, label text, total bigint) language sql stable security definer set search_path=public as $$
   with q(kind,label) as (
     select 'Member profile', trim(concat_ws(' ',first_name,surname)) from member_profiles where profile_status='pending_review'

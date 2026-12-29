@@ -26,7 +26,9 @@ revoke all on function public.can_manage_member_meetings() from public,anon;
 grant execute on function public.can_manage_member_meetings() to authenticated;
 drop policy if exists "Admins create member events" on public.member_events;
 drop policy if exists "Admins update member events" on public.member_events;
+DROP POLICY IF EXISTS "Admins and executives create member events" ON public.member_events;
 create policy "Admins and executives create member events" on public.member_events
   for insert to authenticated with check(public.can_manage_member_meetings() and created_by=auth.uid());
+DROP POLICY IF EXISTS "Admins and executives update member events" ON public.member_events;
 create policy "Admins and executives update member events" on public.member_events
   for update to authenticated using(public.can_manage_member_meetings()) with check(public.can_manage_member_meetings());

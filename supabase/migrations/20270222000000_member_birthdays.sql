@@ -1,4 +1,4 @@
-﻿alter table public.member_profiles add column birthday_visible boolean not null default false;
+alter table public.member_profiles ADD COLUMN IF NOT EXISTS birthday_visible boolean not null default false;
 grant update(birthday_visible) on public.member_profiles to authenticated;
 
 create or replace function public.admin_upcoming_member_birthdays(days_ahead integer default 30)

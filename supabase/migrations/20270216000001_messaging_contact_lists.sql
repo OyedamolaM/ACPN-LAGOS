@@ -1,4 +1,4 @@
-create table public.messaging_contact_lists (
+CREATE TABLE IF NOT EXISTS public.messaging_contact_lists (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 120),
   kind text not null check (kind in ('import','manual')),
@@ -10,12 +10,14 @@ alter table public.messaging_contact_lists enable row level security;
 revoke all on public.messaging_contact_lists from public, anon, authenticated;
 grant select on public.messaging_contact_lists to authenticated;
 grant insert (name,kind,source_file,created_by) on public.messaging_contact_lists to authenticated;
+DROP POLICY IF EXISTS "Admins view messaging lists" ON public.messaging_contact_lists;
 create policy "Admins view messaging lists" on public.messaging_contact_lists
   for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Admins create messaging lists" ON public.messaging_contact_lists;
 create policy "Admins create messaging lists" on public.messaging_contact_lists
   for insert to authenticated with check (public.is_admin() and created_by=auth.uid());
 
-alter table public.messaging_contacts add column list_id uuid references public.messaging_contact_lists(id);
+alter table public.messaging_contacts ADD COLUMN IF NOT EXISTS list_id uuid references public.messaging_contact_lists(id);
 insert into public.messaging_contact_lists(name,kind,source_file)
 select 'Existing contacts','import',''
 where exists(select 1 from public.messaging_contacts);
@@ -23,10 +25,10 @@ update public.messaging_contacts c set list_id=l.id
 from public.messaging_contact_lists l where c.list_id is null and l.name='Existing contacts';
 alter table public.messaging_contacts alter column list_id set not null;
 alter table public.messaging_contacts drop constraint if exists messaging_contacts_contact_key_key;
-create unique index messaging_contacts_list_key on public.messaging_contacts(list_id,contact_key);
+CREATE unique INDEX IF NOT EXISTS messaging_contacts_list_key on public.messaging_contacts(list_id,contact_key);
 grant select (list_id) on public.messaging_contacts to authenticated;
 
-alter table public.messaging_campaigns add column contact_list_id uuid references public.messaging_contact_lists(id);
+alter table public.messaging_campaigns ADD COLUMN IF NOT EXISTS contact_list_id uuid references public.messaging_contact_lists(id);
 grant insert (contact_list_id) on public.messaging_campaigns to authenticated;
 
 create or replace function public.messaging_import_contacts(target_list uuid, rows jsonb)

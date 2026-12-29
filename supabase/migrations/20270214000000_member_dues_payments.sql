@@ -1,6 +1,6 @@
-﻿-- Annual ACPN Lagos dues, payment audit, manual proof review and secure receipts.
+-- Annual ACPN Lagos dues, payment audit, manual proof review and secure receipts.
 -- Monetary values use kobo; rate cards remain unconfigured until the approved schedule is entered.
-create table public.member_dues_rate_cards (
+CREATE TABLE IF NOT EXISTS public.member_dues_rate_cards (
   id uuid primary key default gen_random_uuid(),
   membership_year smallint not null check (membership_year between 2026 and 2100),
   zone text not null check (char_length(trim(zone)) between 1 and 120),
@@ -16,16 +16,17 @@ create table public.member_dues_rate_cards (
   unique (membership_year, zone),
   check (membership_expires_on > due_date)
 );
-create index member_dues_rates_active_year on public.member_dues_rate_cards(membership_year, active);
+CREATE INDEX IF NOT EXISTS member_dues_rates_active_year on public.member_dues_rate_cards(membership_year, active);
 alter table public.member_dues_rate_cards enable row level security;
 revoke all on public.member_dues_rate_cards from public, anon, authenticated;
 grant select on public.member_dues_rate_cards to authenticated;
+DROP POLICY IF EXISTS "Authenticated members can read active dues rates" ON public.member_dues_rate_cards;
 create policy "Authenticated members can read active dues rates"
   on public.member_dues_rate_cards for select to authenticated using (active or public.is_admin());
 grant all on public.member_dues_rate_cards to service_role;
 
-create sequence public.member_dues_receipt_seq;
-create table public.member_dues_payments (
+CREATE SEQUENCE IF NOT EXISTS public.member_dues_receipt_seq;
+CREATE TABLE IF NOT EXISTS public.member_dues_payments (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete restrict,
   membership_year smallint not null,
@@ -54,18 +55,19 @@ create table public.member_dues_payments (
   check (membership_expires_on > due_date),
   check (payment_method <> 'paystack' or status <> 'manual_pending')
 );
-create index member_dues_payments_owner on public.member_dues_payments(user_id, membership_year desc, created_at desc);
-create index member_dues_payments_review on public.member_dues_payments(status, created_at) where status='manual_pending';
-create unique index member_dues_payments_provider_tx on public.member_dues_payments(provider_transaction_id) where provider_transaction_id is not null;
-create unique index member_dues_payments_paid_year on public.member_dues_payments(user_id,membership_year) where status='paid';
+CREATE INDEX IF NOT EXISTS member_dues_payments_owner on public.member_dues_payments(user_id, membership_year desc, created_at desc);
+CREATE INDEX IF NOT EXISTS member_dues_payments_review on public.member_dues_payments(status, created_at) where status='manual_pending';
+CREATE unique INDEX IF NOT EXISTS member_dues_payments_provider_tx on public.member_dues_payments(provider_transaction_id) where provider_transaction_id is not null;
+CREATE unique INDEX IF NOT EXISTS member_dues_payments_paid_year on public.member_dues_payments(user_id,membership_year) where status='paid';
 alter table public.member_dues_payments enable row level security;
 revoke all on public.member_dues_payments from public, anon, authenticated;
 grant select on public.member_dues_payments to authenticated;
+DROP POLICY IF EXISTS "Members read their own dues payments and admins read all" ON public.member_dues_payments;
 create policy "Members read their own dues payments and admins read all"
   on public.member_dues_payments for select to authenticated using (user_id=auth.uid() or public.is_admin());
 grant all on public.member_dues_payments to service_role;
 
-create table public.member_dues_payment_events (
+CREATE TABLE IF NOT EXISTS public.member_dues_payment_events (
   id bigint generated always as identity primary key,
   payment_id uuid not null references public.member_dues_payments(id) on delete restrict,
   actor_id uuid references auth.users(id),
@@ -76,11 +78,12 @@ create table public.member_dues_payment_events (
 alter table public.member_dues_payment_events enable row level security;
 revoke all on public.member_dues_payment_events from public, anon, authenticated;
 grant select on public.member_dues_payment_events to authenticated;
+DROP POLICY IF EXISTS "Admins can read dues payment audit" ON public.member_dues_payment_events;
 create policy "Admins can read dues payment audit"
   on public.member_dues_payment_events for select to authenticated using (public.is_admin());
 grant all on public.member_dues_payment_events to service_role;
 
-create table public.member_dues_rate_events (
+CREATE TABLE IF NOT EXISTS public.member_dues_rate_events (
   id bigint generated always as identity primary key,
   actor_id uuid references auth.users(id),
   action text not null,
@@ -92,11 +95,12 @@ create table public.member_dues_rate_events (
 alter table public.member_dues_rate_events enable row level security;
 revoke all on public.member_dues_rate_events from public,anon,authenticated;
 grant select on public.member_dues_rate_events to authenticated;
+DROP POLICY IF EXISTS "Admins can read dues rate audit" ON public.member_dues_rate_events;
 create policy "Admins can read dues rate audit" on public.member_dues_rate_events
   for select to authenticated using (public.is_admin());
 grant all on public.member_dues_rate_events to service_role;
 
-create table public.member_zone_leaders (
+CREATE TABLE IF NOT EXISTS public.member_zone_leaders (
   user_id uuid not null references auth.users(id) on delete cascade,
   zone text not null check (char_length(trim(zone)) between 1 and 120),
   active boolean not null default true,
@@ -107,11 +111,12 @@ create table public.member_zone_leaders (
 alter table public.member_zone_leaders enable row level security;
 revoke all on public.member_zone_leaders from public,anon,authenticated;
 grant select on public.member_zone_leaders to authenticated;
+DROP POLICY IF EXISTS "Admins and assigned leaders read zone assignments" ON public.member_zone_leaders;
 create policy "Admins and assigned leaders read zone assignments" on public.member_zone_leaders
   for select to authenticated using (public.is_admin() or user_id=auth.uid());
 grant all on public.member_zone_leaders to service_role;
 
-create table public.member_zone_leader_events (
+CREATE TABLE IF NOT EXISTS public.member_zone_leader_events (
   id bigint generated always as identity primary key,
   actor_id uuid references auth.users(id),
   target_user uuid not null references auth.users(id),
@@ -122,6 +127,7 @@ create table public.member_zone_leader_events (
 alter table public.member_zone_leader_events enable row level security;
 revoke all on public.member_zone_leader_events from public,anon,authenticated;
 grant select on public.member_zone_leader_events to authenticated;
+DROP POLICY IF EXISTS "Admins can read zonal leader audit" ON public.member_zone_leader_events;
 create policy "Admins can read zonal leader audit" on public.member_zone_leader_events
   for select to authenticated using (public.is_admin());
 grant all on public.member_zone_leader_events to service_role;
@@ -153,7 +159,7 @@ begin
     due_date=excluded.due_date,membership_expires_on=excluded.membership_expires_on,active=excluded.active,updated_at=now()
   returning id into saved_id;
   insert into public.member_dues_rate_events(actor_id,action,membership_year,zone,detail)
-  values(auth.uid(),'rate_saved',rate_year,trim(rate_zone),jsonb_build_object('national_kobo',national_kobo,'state_kobo',state_kobo,'due_date',rate_due_date,'expires_on',expires_on,'active',rate_active));
+  values(auth.uid(),'rate_saved',rate_year,trim(rate_zone),jsonb_build_object('national_kobo',national_kobo,'state_kobo',state_kobo,'due_date',rate_due_date,'expires_on',expires_on,'active',rate_active)) ON CONFLICT DO NOTHING;
   return saved_id;
 end $$;
 revoke all on function public.admin_save_dues_rate(smallint,text,integer,integer,date,date,boolean) from public,anon;
@@ -171,7 +177,7 @@ begin
     update public.member_zone_leaders set active=false,assigned_by=auth.uid(),assigned_at=now() where user_id=target_user and lower(zone)=lower(trim(target_zone));
   end if;
   insert into public.member_zone_leader_events(actor_id,target_user,zone,action)
-  values(auth.uid(),target_user,trim(target_zone),case when enabled then 'assigned' else 'removed' end);
+  values(auth.uid(),target_user,trim(target_zone),case when enabled then 'assigned' else 'removed' end) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.admin_set_zone_leader(uuid,text,boolean) from public,anon;
 grant execute on function public.admin_set_zone_leader(uuid,text,boolean) to authenticated;
@@ -187,7 +193,7 @@ begin
   get diagnostics affected=row_count;
   if affected=0 then raise exception 'The administrator must configure national and state dues for this zone first'; end if;
   insert into public.member_dues_rate_events(actor_id,action,membership_year,zone,detail)
-  values(auth.uid(),'zonal_amount_saved',rate_year,trim(rate_zone),jsonb_build_object('zonal_kobo',zonal_kobo));
+  values(auth.uid(),'zonal_amount_saved',rate_year,trim(rate_zone),jsonb_build_object('zonal_kobo',zonal_kobo)) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.zone_leader_save_zonal_dues(smallint,text,integer) from public,anon;
 grant execute on function public.zone_leader_save_zonal_dues(smallint,text,integer) to authenticated;
@@ -214,9 +220,9 @@ begin
   end if;
   new_id := gen_random_uuid(); new_reference := 'ACPND-'||rate_year||'-'||replace(new_id::text,'-','');
   insert into public.member_dues_payments(id,user_id,membership_year,zone,payer_email,national_amount_kobo,state_amount_kobo,zonal_amount_kobo,penalty_amount_kobo,total_amount_kobo,due_date,membership_expires_on,payment_method,provider_reference)
-  values(new_id,auth.uid(),rate_year,trim(p.zone),current_email,r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,penalty,base_amount+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference);
+  values(new_id,auth.uid(),rate_year,trim(p.zone),current_email,r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,penalty,base_amount+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference) ON CONFLICT DO NOTHING;
   insert into public.member_dues_payment_events(payment_id,actor_id,action,detail)
-  values(new_id,auth.uid(),'payment_created',jsonb_build_object('method',payment_kind,'year',rate_year,'zone',trim(p.zone),'amount_kobo',base_amount+penalty));
+  values(new_id,auth.uid(),'payment_created',jsonb_build_object('method',payment_kind,'year',rate_year,'zone',trim(p.zone),'amount_kobo',base_amount+penalty)) ON CONFLICT DO NOTHING;
   return jsonb_build_object('payment_id',new_id,'reference',new_reference,'amount_kobo',base_amount+penalty,'email',current_email,'currency','NGN','due_date',r.due_date,'penalty_kobo',penalty);
 end $$;
 revoke all on function public.create_member_dues_payment(smallint,text) from public,anon;
@@ -232,7 +238,7 @@ begin
   if proof_path not like auth.uid()::text||'/'||payment::text||'/%' then raise exception 'Invalid proof location'; end if;
   if not exists(select 1 from storage.objects where bucket_id='member-payment-proofs' and name=proof_path) then raise exception 'Payment proof file was not found'; end if;
   update public.member_dues_payments set proof_object_path=proof_path,status='manual_pending',updated_at=now() where id=payment;
-  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(payment,auth.uid(),'manual_proof_submitted','{}'::jsonb);
+  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(payment,auth.uid(),'manual_proof_submitted','{}'::jsonb) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.submit_manual_dues_payment(uuid,text) from public,anon;
 grant execute on function public.submit_manual_dues_payment(uuid,text) to authenticated;
@@ -245,7 +251,7 @@ begin
   select * into p from public.member_dues_payments where id=payment and user_id=auth.uid() for update;
   if not found or p.status<>'pending' or p.payment_method<>'paystack' then raise exception 'Payment cannot be marked failed'; end if;
   update public.member_dues_payments set status='failed',updated_at=now() where id=payment;
-  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(payment,auth.uid(),'paystack_initialization_failed',jsonb_build_object('reason',left(failure_reason,120)));
+  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(payment,auth.uid(),'paystack_initialization_failed',jsonb_build_object('reason',left(failure_reason,120))) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.fail_member_dues_payment(uuid,text) from public,anon;
 grant execute on function public.fail_member_dues_payment(uuid,text) to authenticated;
@@ -259,7 +265,7 @@ begin
   if not found or p.status<>'pending' or p.payment_method='paystack' then raise exception 'Only an unsubmitted manual payment can be cancelled'; end if;
   update public.member_dues_payments set status='cancelled',updated_at=now() where id=payment;
   insert into public.member_dues_payment_events(payment_id,actor_id,action,detail)
-    values(payment,auth.uid(),'payment_cancelled',jsonb_build_object('method',p.payment_method,'reference',p.provider_reference));
+    values(payment,auth.uid(),'payment_cancelled',jsonb_build_object('method',p.payment_method,'reference',p.provider_reference)) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.cancel_member_dues_payment(uuid) from public,anon;
 grant execute on function public.cancel_member_dues_payment(uuid) to authenticated;
@@ -274,7 +280,7 @@ begin
   if not found or p.status<>'pending' or p.payment_method<>'paystack' then return; end if;
   update public.member_dues_payments set status='failed',updated_at=now() where id=p.id;
   insert into public.member_dues_payment_events(payment_id,actor_id,action,detail)
-    values(p.id,null,'paystack_terminal_failure',jsonb_build_object('provider_status',provider_status));
+    values(p.id,null,'paystack_terminal_failure',jsonb_build_object('provider_status',provider_status)) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.fail_paystack_dues_payment(text,text) from public,anon,authenticated;
 grant execute on function public.fail_paystack_dues_payment(text,text) to service_role;
@@ -290,7 +296,7 @@ begin
   if p.status<>'pending' or p.payment_method<>'paystack' or p.total_amount_kobo<>verified_amount or verified_currency<>'NGN' then raise exception 'Verified transaction does not match the dues payment'; end if;
   next_receipt := 'ACPN-'||p.membership_year||'-'||lpad(nextval('public.member_dues_receipt_seq')::text,8,'0');
   update public.member_dues_payments set status='paid',provider_transaction_id=provider_txn,receipt_number=next_receipt,paid_at=now(),updated_at=now() where id=p.id;
-  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(p.id,null,'paystack_confirmed',jsonb_build_object('transaction_id',provider_txn,'receipt_number',next_receipt));
+  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(p.id,null,'paystack_confirmed',jsonb_build_object('transaction_id',provider_txn,'receipt_number',next_receipt)) ON CONFLICT DO NOTHING;
   return true;
 end $$;
 revoke all on function public.confirm_paystack_dues_payment(text,text,integer,text) from public,anon,authenticated;
@@ -310,7 +316,7 @@ begin
   else
     next_status:='rejected'; update public.member_dues_payments set status='rejected',manual_review_note=trim(note),reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now() where id=payment;
   end if;
-  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(payment,auth.uid(),'manual_payment_reviewed',jsonb_build_object('approved',approve,'status',next_status,'note',trim(note),'receipt_number',next_receipt));
+  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(payment,auth.uid(),'manual_payment_reviewed',jsonb_build_object('approved',approve,'status',next_status,'note',trim(note),'receipt_number',next_receipt)) ON CONFLICT DO NOTHING;
   return next_status;
 end $$;
 revoke all on function public.review_manual_dues_payment(uuid,boolean,text) from public,anon;
@@ -319,11 +325,13 @@ grant execute on function public.review_manual_dues_payment(uuid,boolean,text) t
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('member-payment-proofs','member-payment-proofs',false,5242880,array['application/pdf','image/jpeg','image/png'])
 on conflict(id) do update set public=false,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
+DROP POLICY IF EXISTS "Members upload payment proof into their own folder" ON storage.objects;
 create policy "Members upload payment proof into their own folder"
   on storage.objects for insert to authenticated with check (
     bucket_id='member-payment-proofs' and (storage.foldername(name))[1]=auth.uid()::text and
     exists(select 1 from public.member_dues_payments p where p.id::text=(storage.foldername(name))[2]
       and p.user_id=auth.uid() and p.status='pending' and p.payment_method in ('manual_transfer','pos'))
   );
+DROP POLICY IF EXISTS "Members and admins view payment proofs" ON storage.objects;
 create policy "Members and admins view payment proofs"
   on storage.objects for select to authenticated using (bucket_id='member-payment-proofs' and ((storage.foldername(name))[1]=auth.uid()::text or public.is_admin()));

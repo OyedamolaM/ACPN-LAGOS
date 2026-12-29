@@ -1,11 +1,11 @@
 -- Email-only limits and feedback controls. No scheduler or Vault changes.
 alter table public.messaging_outbox
-  add column email_submitted_at timestamptz,
-  add column email_delivered_at timestamptz,
-  add column email_bounced_at timestamptz,
-  add column email_complained_at timestamptz,
-  add column email_reported_at timestamptz,
-  add column email_rejected_at timestamptz;
+  ADD COLUMN IF NOT EXISTS email_submitted_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email_delivered_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email_bounced_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email_complained_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email_reported_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email_rejected_at timestamptz;
 update public.messaging_outbox set email_submitted_at=last_attempt_at,
   email_delivered_at=case when status='delivered' then updated_at end,
   email_bounced_at=case when error in ('Brevo: hard_bounce','Brevo: hardBounce','Brevo: invalid','Brevo: invalid_email') then updated_at end,
@@ -13,9 +13,9 @@ update public.messaging_outbox set email_submitted_at=last_attempt_at,
   email_reported_at=case when status in ('delivered','failed') then updated_at end,
   email_rejected_at=case when error in ('Brevo: blocked','Brevo: error') then updated_at end
   where channel='email' and provider_id is not null;
-create index messaging_email_submitted on public.messaging_outbox(email_submitted_at) where channel='email';
+CREATE INDEX IF NOT EXISTS messaging_email_submitted on public.messaging_outbox(email_submitted_at) where channel='email';
 
-create table public.messaging_email_controls (
+CREATE TABLE IF NOT EXISTS public.messaging_email_controls (
   id boolean primary key default true check(id),
   daily_limit integer not null default 100 check(daily_limit between 10 and 10000),
   maximum_limit integer not null default 2000 check(maximum_limit between 10 and 10000),
@@ -30,14 +30,14 @@ create table public.messaging_email_controls (
   updated_at timestamptz not null default now(),
   check(daily_limit<=maximum_limit)
 );
-insert into public.messaging_email_controls(id) values(true);
-create table public.messaging_email_days (
+insert into public.messaging_email_controls(id) values(true) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS public.messaging_email_days (
   day date primary key,
   allowance integer not null check(allowance between 10 and 10000),
   used integer not null default 0 check(used>=0),
   increased boolean not null default false
 );
-create table public.messaging_email_control_events (
+CREATE TABLE IF NOT EXISTS public.messaging_email_control_events (
   id uuid primary key default gen_random_uuid(),
   actor uuid references auth.users(id),
   action text not null,
@@ -50,11 +50,14 @@ alter table public.messaging_email_control_events enable row level security;
 revoke all on public.messaging_email_controls,public.messaging_email_days,public.messaging_email_control_events from public,anon,authenticated;
 grant select on public.messaging_email_controls,public.messaging_email_days,public.messaging_email_control_events to authenticated;
 grant all on public.messaging_email_controls,public.messaging_email_days,public.messaging_email_control_events to service_role;
+DROP POLICY IF EXISTS "Member admins read email controls" ON public.messaging_email_controls;
 create policy "Member admins read email controls" on public.messaging_email_controls for select to authenticated using(public.is_admin());
+DROP POLICY IF EXISTS "Member admins read daily email usage" ON public.messaging_email_days;
 create policy "Member admins read daily email usage" on public.messaging_email_days for select to authenticated using(public.is_admin());
+DROP POLICY IF EXISTS "Member admins read email control history" ON public.messaging_email_control_events;
 create policy "Member admins read email control history" on public.messaging_email_control_events for select to authenticated using(public.is_admin());
 
-create function public.messaging_email_metrics(since_time timestamptz)
+CREATE OR REPLACE FUNCTION public.messaging_email_metrics(since_time timestamptz)
 returns jsonb language sql stable security invoker set search_path=public as $$
   select jsonb_build_object('submitted',count(*),
     'delivered',count(*) filter(where email_delivered_at is not null),
@@ -71,7 +74,7 @@ $$;
 revoke all on function public.messaging_email_metrics(timestamptz) from public;
 grant execute on function public.messaging_email_metrics(timestamptz) to authenticated,service_role;
 
-create function public.messaging_email_refresh()
+CREATE OR REPLACE FUNCTION public.messaging_email_refresh()
 returns void language plpgsql security definer set search_path=public as $$
 declare s public.messaging_email_controls; m jsonb; reason text; today date := (now() at time zone 'Africa/Lagos')::date;
   previous_submitted bigint; previous_reported bigint; grew boolean := false;
@@ -89,7 +92,7 @@ begin
     end if;
     if reason is not null then
       update public.messaging_email_controls set paused=true,pause_reason=reason,updated_at=now() where id returning * into s;
-      insert into public.messaging_email_control_events(action,detail) values('automatic_pause',jsonb_build_object('reason',reason,'metrics',m));
+      insert into public.messaging_email_control_events(action,detail) values('automatic_pause',jsonb_build_object('reason',reason,'metrics',m)) ON CONFLICT DO NOTHING;
     end if;
   end if;
   if not exists(select 1 from public.messaging_email_days where day=today) then
@@ -104,10 +107,10 @@ begin
       update public.messaging_email_controls set daily_limit=least(maximum_limit,ceil(daily_limit*(1+growth_percent/100.0))::integer),updated_at=now()
         where id returning * into s;
       grew := true;
-      insert into public.messaging_email_control_events(action,detail) values('daily_increase',jsonb_build_object('day',today,'allowance',s.daily_limit));
+      insert into public.messaging_email_control_events(action,detail) values('daily_increase',jsonb_build_object('day',today,'allowance',s.daily_limit)) ON CONFLICT DO NOTHING;
     end if;
     insert into public.messaging_email_days(day,allowance,used,increased)
-      values(today,s.daily_limit,(select count(*) from public.messaging_outbox where channel='email' and (last_attempt_at at time zone 'Africa/Lagos')::date=today),grew);
+      values(today,s.daily_limit,(select count(*) from public.messaging_outbox where channel='email' and (last_attempt_at at time zone 'Africa/Lagos')::date=today),grew) ON CONFLICT DO NOTHING;
   else
     update public.messaging_email_days set allowance=s.daily_limit where day=today;
   end if;
@@ -139,7 +142,7 @@ end $$;
 revoke all on function public.messaging_claim_one() from public,anon,authenticated;
 grant execute on function public.messaging_claim_one() to service_role;
 
-create function public.messaging_email_status()
+CREATE OR REPLACE FUNCTION public.messaging_email_status()
 returns jsonb language plpgsql stable security invoker set search_path=public as $$
 declare s public.messaging_email_controls; d public.messaging_email_days; today date := (now() at time zone 'Africa/Lagos')::date;
 begin
@@ -157,7 +160,7 @@ end $$;
 revoke all on function public.messaging_email_status() from public;
 grant execute on function public.messaging_email_status() to authenticated;
 
-create function public.messaging_update_email_controls(action text, options jsonb default '{}', note text default '')
+CREATE OR REPLACE FUNCTION public.messaging_update_email_controls(action text, options jsonb default '{}', note text default '')
 returns void language plpgsql security definer set search_path=public as $$
 declare s public.messaging_email_controls;
 begin
@@ -177,12 +180,12 @@ begin
     -- Resuming never resets daily usage or removes any suppression.
   else raise exception 'Unknown email control action'; end if;
   insert into public.messaging_email_control_events(actor,action,detail)
-    values(auth.uid(),action,jsonb_build_object('options',options,'note',note,'previous',to_jsonb(s)));
+    values(auth.uid(),action,jsonb_build_object('options',options,'note',note,'previous',to_jsonb(s))) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.messaging_update_email_controls(text,jsonb,text) from public;
 grant execute on function public.messaging_update_email_controls(text,jsonb,text) to authenticated;
 
-create function public.messaging_record_email_event(outbox_id uuid, report_email text, event text, provider_reference text default null)
+CREATE OR REPLACE FUNCTION public.messaging_record_email_event(outbox_id uuid, report_email text, event text, provider_reference text default null)
 returns void language plpgsql security definer set search_path=public as $$
 declare item public.messaging_outbox; is_bounce boolean; is_complaint boolean; suppress boolean; next_status text;
 begin

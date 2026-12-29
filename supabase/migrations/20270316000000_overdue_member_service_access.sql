@@ -1,4 +1,4 @@
-﻿-- Dues access is a service-access gate, not an automated suspension.
+-- Dues access is a service-access gate, not an automated suspension.
 -- Members keep sign-in, dues, receipts, support and pharmacy management.
 create or replace function public.member_has_current_dues_access()
 returns boolean language plpgsql stable security definer set search_path=public as $$
@@ -152,14 +152,19 @@ end $$;
 revoke all on function public.member_digital_id() from public,anon;
 grant execute on function public.member_digital_id() to authenticated;
 
+DROP POLICY IF EXISTS "Current dues access required for jobs" ON public.member_jobs;
 create policy "Current dues access required for jobs" on public.member_jobs as restrictive
   for all to authenticated using(public.member_has_current_dues_access()) with check(public.member_has_current_dues_access());
+DROP POLICY IF EXISTS "Current dues access required for member programmes" ON public.member_programme_affiliations;
 create policy "Current dues access required for member programmes" on public.member_programme_affiliations as restrictive
   for all to authenticated using(public.member_has_current_dues_access()) with check(public.member_has_current_dues_access());
+DROP POLICY IF EXISTS "Current dues access required for event registrations" ON public.member_event_registrations;
 create policy "Current dues access required for event registrations" on public.member_event_registrations as restrictive
   for all to authenticated using(public.member_has_current_dues_access()) with check(public.member_has_current_dues_access());
+DROP POLICY IF EXISTS "Current dues access required for event attendance" ON public.member_event_attendance;
 create policy "Current dues access required for event attendance" on public.member_event_attendance as restrictive
   for all to authenticated using(public.member_has_current_dues_access()) with check(public.member_has_current_dues_access());
+DROP POLICY IF EXISTS "Current dues access required for event certificates" ON public.member_event_certificates;
 create policy "Current dues access required for event certificates" on public.member_event_certificates as restrictive
   for all to authenticated using(public.member_has_current_dues_access()) with check(public.member_has_current_dues_access());
 create or replace function public.member_event_certificate(target_event uuid,certificate_kind text default 'participation')

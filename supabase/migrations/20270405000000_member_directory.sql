@@ -1,6 +1,6 @@
 -- Directory read straight from the imported roster, so each re-import updates it.
 -- Contacts and PCN are returned to administrators only.
-create function public.member_directory(term text default '', page_offset int default 0)
+CREATE OR REPLACE FUNCTION public.member_directory(term text default '', page_offset int default 0)
 returns table(full_name text, zone text, premise_name text, pcn text, phone text, email text)
 language plpgsql stable security definer set search_path=public as $$
 declare admin boolean := coalesce(is_admin(), false);

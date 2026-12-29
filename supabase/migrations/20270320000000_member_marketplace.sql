@@ -1,5 +1,5 @@
 -- Member-only buy/sell board with offers. All writes go through ownership-checked RPCs.
-create table public.member_marketplace_listings (
+CREATE TABLE IF NOT EXISTS public.member_marketplace_listings (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete restrict,
   side text not null check(side in ('buy','sell')),
@@ -12,10 +12,10 @@ create table public.member_marketplace_listings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index member_marketplace_open_recent on public.member_marketplace_listings(created_at desc) where status='open';
-create index member_marketplace_owner_recent on public.member_marketplace_listings(owner_id,created_at desc);
+CREATE INDEX IF NOT EXISTS member_marketplace_open_recent on public.member_marketplace_listings(created_at desc) where status='open';
+CREATE INDEX IF NOT EXISTS member_marketplace_owner_recent on public.member_marketplace_listings(owner_id,created_at desc);
 
-create table public.member_marketplace_offers (
+CREATE TABLE IF NOT EXISTS public.member_marketplace_offers (
   id uuid primary key default gen_random_uuid(),
   listing_id uuid not null references public.member_marketplace_listings(id) on delete restrict,
   offerer_id uuid not null references auth.users(id) on delete restrict,
@@ -25,8 +25,8 @@ create table public.member_marketplace_offers (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create unique index member_marketplace_one_pending_offer on public.member_marketplace_offers(listing_id,offerer_id) where status='pending';
-create index member_marketplace_offers_listing on public.member_marketplace_offers(listing_id,created_at desc);
+CREATE unique INDEX IF NOT EXISTS member_marketplace_one_pending_offer on public.member_marketplace_offers(listing_id,offerer_id) where status='pending';
+CREATE INDEX IF NOT EXISTS member_marketplace_offers_listing on public.member_marketplace_offers(listing_id,created_at desc);
 alter table public.member_marketplace_listings enable row level security;
 alter table public.member_marketplace_offers enable row level security;
 revoke all on public.member_marketplace_listings,public.member_marketplace_offers from public,anon,authenticated;

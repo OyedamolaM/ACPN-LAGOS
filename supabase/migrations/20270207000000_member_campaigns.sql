@@ -1,5 +1,5 @@
 -- Conference publicity uses its own imported address book, never survey tables.
-create table public.messaging_contacts (
+CREATE TABLE IF NOT EXISTS public.messaging_contacts (
   id uuid primary key default gen_random_uuid(),
   contact_key text not null unique,
   full_name text not null check (length(full_name) between 1 and 150),
@@ -13,13 +13,13 @@ create table public.messaging_contacts (
   updated_at timestamptz not null default now(),
   check (email is not null or phone is not null)
 );
-create table public.messaging_suppressions (
+CREATE TABLE IF NOT EXISTS public.messaging_suppressions (
   channel text not null check (channel in ('email','sms','whatsapp')),
   destination text not null,
   created_at timestamptz not null default now(),
   primary key (channel, destination)
 );
-create table public.messaging_campaigns (
+CREATE TABLE IF NOT EXISTS public.messaging_campaigns (
   id uuid primary key default gen_random_uuid(),
   title text not null check (length(title) between 1 and 180),
   subject text not null default '' check (length(subject) <= 180),
@@ -33,7 +33,7 @@ create table public.messaging_campaigns (
   created_by uuid not null default auth.uid() references auth.users(id),
   created_at timestamptz not null default now()
 );
-create table public.messaging_outbox (
+CREATE TABLE IF NOT EXISTS public.messaging_outbox (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.messaging_campaigns(id),
   contact_id uuid not null references public.messaging_contacts(id),
@@ -50,11 +50,11 @@ create table public.messaging_outbox (
   updated_at timestamptz not null default now(),
   unique (campaign_id, channel, destination)
 );
-create index messaging_outbox_pending on public.messaging_outbox(available_at) where status = 'pending';
-create index messaging_outbox_provider on public.messaging_outbox(provider_id);
-create index messaging_outbox_campaign on public.messaging_outbox(campaign_id);
+CREATE INDEX IF NOT EXISTS messaging_outbox_pending on public.messaging_outbox(available_at) where status = 'pending';
+CREATE INDEX IF NOT EXISTS messaging_outbox_provider on public.messaging_outbox(provider_id);
+CREATE INDEX IF NOT EXISTS messaging_outbox_campaign on public.messaging_outbox(campaign_id);
 
-create table public.messaging_worker_health (
+CREATE TABLE IF NOT EXISTS public.messaging_worker_health (
   id boolean primary key default true check (id),
   last_started_at timestamptz not null default now()
 );
@@ -62,6 +62,7 @@ alter table public.messaging_worker_health enable row level security;
 revoke all on public.messaging_worker_health from anon, authenticated;
 grant select on public.messaging_worker_health to authenticated;
 grant all on public.messaging_worker_health to service_role;
+DROP POLICY IF EXISTS "Member administrators read worker health" ON public.messaging_worker_health;
 create policy "Member administrators read worker health" on public.messaging_worker_health for select to authenticated using (public.is_admin());
 
 alter table public.messaging_contacts enable row level security;
@@ -72,14 +73,19 @@ revoke all on public.messaging_contacts, public.messaging_suppressions, public.m
 grant select (id,full_name,email,phone,zone,channels,consent_source,created_at,updated_at) on public.messaging_contacts to authenticated;
 grant select on public.messaging_campaigns, public.messaging_outbox, public.messaging_suppressions to authenticated;
 grant insert (title,subject,body,channels,zone,whatsapp_template_id,whatsapp_variables,scheduled_at) on public.messaging_campaigns to authenticated;
+DROP POLICY IF EXISTS "Member administrators read publicity contacts" ON public.messaging_contacts;
 create policy "Member administrators read publicity contacts" on public.messaging_contacts for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Member administrators read publicity campaigns" ON public.messaging_campaigns;
 create policy "Member administrators read publicity campaigns" on public.messaging_campaigns for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Member administrators draft publicity campaigns" ON public.messaging_campaigns;
 create policy "Member administrators draft publicity campaigns" on public.messaging_campaigns for insert to authenticated with check (public.is_admin() and status = 'draft' and created_by = auth.uid());
+DROP POLICY IF EXISTS "Member administrators read sending results" ON public.messaging_outbox;
 create policy "Member administrators read sending results" on public.messaging_outbox for select to authenticated using (public.is_admin());
+DROP POLICY IF EXISTS "Member administrators read publicity opt outs" ON public.messaging_suppressions;
 create policy "Member administrators read publicity opt outs" on public.messaging_suppressions for select to authenticated using (public.is_admin());
 grant all on public.messaging_contacts, public.messaging_suppressions, public.messaging_campaigns, public.messaging_outbox to service_role;
 
-create function public.messaging_import_contacts(rows jsonb)
+CREATE OR REPLACE FUNCTION public.messaging_import_contacts(rows jsonb)
 returns integer language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
@@ -100,7 +106,7 @@ end $$;
 revoke all on function public.messaging_import_contacts(jsonb) from public;
 grant execute on function public.messaging_import_contacts(jsonb) to authenticated;
 
-create function public.messaging_launch_campaign(campaign uuid, expected_count integer)
+CREATE OR REPLACE FUNCTION public.messaging_launch_campaign(campaign uuid, expected_count integer)
 returns integer language plpgsql security definer set search_path = public as $$
 declare c public.messaging_campaigns; n integer;
 begin
@@ -124,7 +130,7 @@ end $$;
 revoke all on function public.messaging_launch_campaign(uuid,integer) from public;
 grant execute on function public.messaging_launch_campaign(uuid,integer) to authenticated;
 
-create function public.messaging_audience(campaign uuid)
+CREATE OR REPLACE FUNCTION public.messaging_audience(campaign uuid)
 returns table(channel text, recipients bigint) language sql stable security invoker set search_path=public as $$
   select ch, count(distinct dest)
   from public.messaging_campaigns c cross join public.messaging_contacts t
@@ -137,7 +143,7 @@ $$;
 revoke all on function public.messaging_audience(uuid) from public;
 grant execute on function public.messaging_audience(uuid) to authenticated;
 
-create function public.messaging_cancel_campaign(campaign uuid)
+CREATE OR REPLACE FUNCTION public.messaging_cancel_campaign(campaign uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Admin required' using errcode = '42501'; end if;
@@ -150,7 +156,7 @@ grant execute on function public.messaging_cancel_campaign(uuid) to authenticate
 
 -- Only the server worker may claim a send. SKIP LOCKED prevents overlapping jobs
 -- from sending the same queue record. Interrupted/uncertain sends require review.
-create function public.messaging_claim_one()
+CREATE OR REPLACE FUNCTION public.messaging_claim_one()
 returns setof public.messaging_outbox language plpgsql security definer set search_path = public as $$
 begin
   update public.messaging_outbox set status='review',error='Worker interrupted; check provider before resending.',updated_at=now()
@@ -166,7 +172,7 @@ end $$;
 revoke all on function public.messaging_claim_one() from public, anon, authenticated;
 grant execute on function public.messaging_claim_one() to service_role;
 
-create function public.messaging_overview()
+CREATE OR REPLACE FUNCTION public.messaging_overview()
 returns jsonb language sql stable security invoker set search_path=public as $$
   select jsonb_build_object(
     'contacts',(select count(id) from public.messaging_contacts),
@@ -181,7 +187,7 @@ $$;
 revoke all on function public.messaging_overview() from public;
 grant execute on function public.messaging_overview() to authenticated;
 
-create function public.messaging_finish_campaigns()
+CREATE OR REPLACE FUNCTION public.messaging_finish_campaigns()
 returns void language sql security definer set search_path=public as $$
   update public.messaging_campaigns c set status='completed' where c.status='scheduled'
     and not exists(select 1 from public.messaging_outbox o where o.campaign_id=c.id and o.status in ('pending','sending'));
@@ -189,7 +195,7 @@ $$;
 revoke all on function public.messaging_finish_campaigns() from public, anon, authenticated;
 grant execute on function public.messaging_finish_campaigns() to service_role;
 
-create function public.messaging_unsubscribe(token uuid)
+CREATE OR REPLACE FUNCTION public.messaging_unsubscribe(token uuid)
 returns boolean language plpgsql security definer set search_path=public as $$
 declare c public.messaging_contacts;
 begin

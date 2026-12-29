@@ -1,5 +1,5 @@
-﻿-- Member account/profile foundation. Existing conference and partner responses stay separate.
-create table public.member_registry_2026 (
+-- Member account/profile foundation. Existing conference and partner responses stay separate.
+CREATE TABLE IF NOT EXISTS public.member_registry_2026 (
   pcn_number text primary key check (char_length(pcn_number) between 1 and 40),
   full_name text not null check (char_length(full_name) between 1 and 250),
   email text not null default '' check (char_length(email) <= 254),
@@ -13,6 +13,7 @@ create table public.member_registry_2026 (
 alter table public.member_registry_2026 enable row level security;
 revoke all on public.member_registry_2026 from public, anon, authenticated;
 grant select on public.member_registry_2026 to authenticated;
+DROP POLICY IF EXISTS "Admins read the approved 2026 dues roster" ON public.member_registry_2026;
 create policy "Admins read the approved 2026 dues roster"
   on public.member_registry_2026 for select to authenticated using (public.is_admin());
 grant all on public.member_registry_2026 to service_role;
@@ -47,7 +48,7 @@ $$;
 revoke all on function public.import_member_registry_2026(jsonb) from public, anon;
 grant execute on function public.import_member_registry_2026(jsonb) to authenticated;
 
-create table public.member_profiles (
+CREATE TABLE IF NOT EXISTS public.member_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   account_email text not null default '' check (char_length(account_email) <= 254),
   first_name text not null default '' check (char_length(first_name) <= 100),
@@ -82,8 +83,8 @@ create table public.member_profiles (
   updated_at timestamptz not null default now()
 );
 
-create index member_profiles_review_queue on public.member_profiles(profile_status, submitted_at desc);
-create index member_profiles_pcn_lookup on public.member_profiles(pcn_number) where pcn_number <> '';
+CREATE INDEX IF NOT EXISTS member_profiles_review_queue on public.member_profiles(profile_status, submitted_at desc);
+CREATE INDEX IF NOT EXISTS member_profiles_pcn_lookup on public.member_profiles(pcn_number) where pcn_number <> '';
 alter table public.member_profiles enable row level security;
 revoke all on public.member_profiles from public, anon, authenticated;
 grant select on public.member_profiles to authenticated;
@@ -93,9 +94,11 @@ grant update (
   premise_name, premise_address, office_phone, company_email, zone, lga, lcda,
   practice_type, zone_position, practice_role, has_emblem, directory_visible, updated_at
 ) on public.member_profiles to authenticated;
+DROP POLICY IF EXISTS "Members read own profile and admins read applications" ON public.member_profiles;
 create policy "Members read own profile and admins read applications"
   on public.member_profiles for select to authenticated
   using (user_id = auth.uid() or public.is_admin());
+DROP POLICY IF EXISTS "Members update own profile details" ON public.member_profiles;
 create policy "Members update own profile details"
   on public.member_profiles for update to authenticated
   using (user_id = auth.uid() or public.is_admin())
@@ -114,6 +117,7 @@ end;
 $$;
 revoke all on function public.create_member_profile_for_auth_user() from public, anon, authenticated;
 drop trigger if exists create_member_profile_after_signup on auth.users;
+DROP TRIGGER IF EXISTS create_member_profile_after_signup ON auth.users;
 create trigger create_member_profile_after_signup after insert on auth.users
   for each row execute function public.create_member_profile_for_auth_user();
 
@@ -128,6 +132,7 @@ end;
 $$;
 revoke all on function public.sync_member_account_email() from public, anon, authenticated;
 drop trigger if exists sync_member_profile_email on auth.users;
+DROP TRIGGER IF EXISTS sync_member_profile_email ON auth.users;
 create trigger sync_member_profile_email after update of email on auth.users
   for each row when (new.email is distinct from old.email)
   execute function public.sync_member_account_email();
@@ -144,10 +149,11 @@ end;
 $$;
 revoke all on function public.protect_active_member_pcn() from public, anon, authenticated;
 drop trigger if exists protect_active_member_pcn_update on public.member_profiles;
+DROP TRIGGER IF EXISTS protect_active_member_pcn_update ON public.member_profiles;
 create trigger protect_active_member_pcn_update before update on public.member_profiles
   for each row execute function public.protect_active_member_pcn();
 
-create table public.member_profile_reviews (
+CREATE TABLE IF NOT EXISTS public.member_profile_reviews (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.member_profiles(user_id) on delete cascade,
   reviewer_id uuid not null references auth.users(id),
@@ -157,10 +163,11 @@ create table public.member_profile_reviews (
   note text not null default '' check (char_length(note) <= 800),
   created_at timestamptz not null default now()
 );
-create index member_profile_reviews_user on public.member_profile_reviews(user_id, created_at desc);
+CREATE INDEX IF NOT EXISTS member_profile_reviews_user on public.member_profile_reviews(user_id, created_at desc);
 alter table public.member_profile_reviews enable row level security;
 revoke all on public.member_profile_reviews from public, anon, authenticated;
 grant select on public.member_profile_reviews to authenticated;
+DROP POLICY IF EXISTS "Admins read profile review history" ON public.member_profile_reviews;
 create policy "Admins read profile review history"
   on public.member_profile_reviews for select to authenticated using (public.is_admin());
 grant all on public.member_profile_reviews to service_role;
@@ -225,7 +232,7 @@ begin
     review_message=trim(note), reviewed_at=now(), reviewed_by=auth.uid(), updated_at=now()
     where user_id=target_user;
   insert into public.member_profile_reviews(user_id,reviewer_id,previous_status,new_status,pcn_verification_status,note)
-    values (target_user,auth.uid(),current_profile.profile_status,decision,verification,trim(note));
+    values (target_user,auth.uid(),current_profile.profile_status,decision,verification,trim(note)) ON CONFLICT DO NOTHING;
   return decision;
 end;
 $$;

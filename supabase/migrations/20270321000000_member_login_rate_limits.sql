@@ -1,14 +1,14 @@
 -- Persistent login throttling shared across app instances. Keys are HMACed in
 -- the server before reaching this table, so raw identifiers and IP addresses
 -- are never stored here.
-create table public.member_login_attempt_limits (
+CREATE TABLE IF NOT EXISTS public.member_login_attempt_limits (
   rate_key text primary key check(char_length(rate_key)=64),
   window_started_at timestamptz not null,
   attempts integer not null check(attempts>=0),
   blocked_until timestamptz,
   updated_at timestamptz not null default now()
 );
-create index member_login_attempt_limits_updated on public.member_login_attempt_limits(updated_at);
+CREATE INDEX IF NOT EXISTS member_login_attempt_limits_updated on public.member_login_attempt_limits(updated_at);
 alter table public.member_login_attempt_limits enable row level security;
 revoke all on public.member_login_attempt_limits from public,anon,authenticated;
 grant all on public.member_login_attempt_limits to service_role;

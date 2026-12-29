@@ -3,21 +3,23 @@
 -- wholesale/distribution premises from 2027. Zonal leaders may add multiple
 -- zone-specific levies, which are snapshotted on each payment.
 alter table public.member_dues_payments
-  add column building_levy_amount_kobo integer not null default 0 check (building_levy_amount_kobo>=0),
-  add column additional_levies_amount_kobo integer not null default 0 check (additional_levies_amount_kobo>=0),
-  add column levy_snapshot jsonb not null default '[]'::jsonb;
+  ADD COLUMN IF NOT EXISTS building_levy_amount_kobo integer not null default 0 check (building_levy_amount_kobo>=0),
+  ADD COLUMN IF NOT EXISTS additional_levies_amount_kobo integer not null default 0 check (additional_levies_amount_kobo>=0),
+  ADD COLUMN IF NOT EXISTS levy_snapshot jsonb not null default '[]'::jsonb;
 do $$ declare c record; begin
   for c in select conname from pg_constraint where conrelid='public.member_dues_payments'::regclass and contype='c'
     and pg_get_constraintdef(oid) like '%total_amount_kobo%' and pg_get_constraintdef(oid) like '%penalty_amount_kobo%' loop
     execute format('alter table public.member_dues_payments drop constraint %I',c.conname);
   end loop;
 end $$;
+ALTER TABLE public.member_dues_payments DROP CONSTRAINT IF EXISTS member_dues_payments_total_components;
+ALTER TABLE public.member_dues_payments DROP CONSTRAINT IF EXISTS member_dues_payments_total_components;
 alter table public.member_dues_payments add constraint member_dues_payments_total_components check (
   total_amount_kobo=national_amount_kobo+state_amount_kobo+zonal_amount_kobo+
     building_levy_amount_kobo+additional_levies_amount_kobo+penalty_amount_kobo
 );
 
-create table public.member_dues_levies (
+CREATE TABLE IF NOT EXISTS public.member_dues_levies (
   id uuid primary key default gen_random_uuid(),
   membership_year smallint not null check(membership_year between 2026 and 2100),
   scope text not null check(scope in ('state','zonal')),
@@ -32,7 +34,7 @@ create table public.member_dues_levies (
   check((scope='state' and zone='') or (scope='zonal' and char_length(trim(zone)) between 1 and 120)),
   check(cardinality(practice_types)>0 and practice_types <@ array['retail','wholesale','distribution']::text[])
 );
-create index member_dues_levies_lookup on public.member_dues_levies(membership_year,scope,zone,active);
+CREATE INDEX IF NOT EXISTS member_dues_levies_lookup on public.member_dues_levies(membership_year,scope,zone,active);
 alter table public.member_dues_levies enable row level security;
 revoke all on public.member_dues_levies from public,anon,authenticated;
 grant select on public.member_dues_levies to authenticated;
@@ -46,7 +48,7 @@ on conflict do nothing;
 insert into public.member_dues_levies(membership_year,scope,name,amount_kobo,practice_types)
 select years.year,'state','Building levy',fee.amount_kobo,fee.practice_types
 from generate_series(2028,2100) as years(year)
-cross join (values (1000000,array['retail']::text[]),(3000000,array['wholesale','distribution']::text[])) as fee(amount_kobo,practice_types);
+cross join (values (1000000,array['retail']::text[]),(3000000,array['wholesale','distribution']::text[])) as fee(amount_kobo,practice_types) ON CONFLICT DO NOTHING;
 update public.member_dues_rate_cards set state_amount_kobo=1500000,updated_at=now() where membership_year=2026;
 update public.member_dues_rate_cards set state_amount_kobo=2000000,updated_at=now() where membership_year>=2027;
 insert into public.member_dues_rate_cards(membership_year,zone,national_amount_kobo,state_amount_kobo,zonal_amount_kobo,zonal_configured,due_date,membership_expires_on,active)
@@ -55,7 +57,7 @@ from (select zone from public.member_registry_2026 union select zone from public
 where nullif(trim(z.zone),'') is not null
 on conflict(membership_year,zone) do nothing;
 
-create table public.member_official_roles (
+CREATE TABLE IF NOT EXISTS public.member_official_roles (
   user_id uuid not null references auth.users(id) on delete cascade,
   role text not null check(role in ('executive')),
   active boolean not null default true,
@@ -66,6 +68,7 @@ create table public.member_official_roles (
 alter table public.member_official_roles enable row level security;
 revoke all on public.member_official_roles from public,anon,authenticated;
 grant select on public.member_official_roles to authenticated;
+DROP POLICY IF EXISTS "Members see own official roles and administrators see all" ON public.member_official_roles;
 create policy "Members see own official roles and administrators see all"
   on public.member_official_roles for select to authenticated using(user_id=auth.uid() or public.is_admin());
 create or replace function public.is_super_admin()
@@ -79,6 +82,7 @@ as $$ select public.is_admin() or exists(select 1 from public.member_official_ro
 revoke all on function public.has_state_dues_access() from public,anon;
 grant execute on function public.has_state_dues_access() to authenticated;
 drop policy if exists "Admins and assigned leaders read zone assignments" on public.member_zone_leaders;
+DROP POLICY IF EXISTS "Dues staff read zone assignments" ON public.member_zone_leaders;
 create policy "Dues staff read zone assignments" on public.member_zone_leaders for select to authenticated
   using(public.has_state_dues_access() or user_id=auth.uid());
 create or replace function public.can_manage_dues_zone(target_zone text)
@@ -86,6 +90,7 @@ returns boolean language sql stable security definer set search_path=public
 as $$ select public.is_admin() or exists(select 1 from public.member_zone_leaders where user_id=auth.uid() and active and lower(zone)=lower(trim(target_zone))) $$;
 revoke all on function public.can_manage_dues_zone(text) from public,anon;
 grant execute on function public.can_manage_dues_zone(text) to authenticated;
+DROP POLICY IF EXISTS "Members see state or assigned zone levies" ON public.member_dues_levies;
 create policy "Members see state or assigned zone levies"
   on public.member_dues_levies for select to authenticated using (
     public.has_state_dues_access()
@@ -106,7 +111,7 @@ end $$;
 revoke all on function public.assign_member_official_role(uuid,text,boolean) from public,anon;
 grant execute on function public.assign_member_official_role(uuid,text,boolean) to authenticated;
 
-create table public.member_zone_leader_requests (
+CREATE TABLE IF NOT EXISTS public.member_zone_leader_requests (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   zone text not null check(char_length(trim(zone)) between 1 and 120),
@@ -115,13 +120,14 @@ create table public.member_zone_leader_requests (
   reviewed_by uuid references auth.users(id), reviewed_at timestamptz,
   note text not null default '' check(char_length(note)<=800)
 );
-create unique index member_zone_leader_one_pending on public.member_zone_leader_requests(user_id,lower(zone)) where status='pending';
+CREATE unique INDEX IF NOT EXISTS member_zone_leader_one_pending on public.member_zone_leader_requests(user_id,lower(zone)) where status='pending';
 alter table public.member_zone_leader_requests enable row level security;
 revoke all on public.member_zone_leader_requests from public,anon,authenticated;
 grant select on public.member_zone_leader_requests to authenticated;
+DROP POLICY IF EXISTS "Members see own leader requests and executives review requests" ON public.member_zone_leader_requests;
 create policy "Members see own leader requests and executives review requests"
   on public.member_zone_leader_requests for select to authenticated using(user_id=auth.uid() or public.has_state_dues_access());
-create function public.request_zone_leader_role(target_zone text)
+CREATE OR REPLACE FUNCTION public.request_zone_leader_role(target_zone text)
 returns uuid language plpgsql security definer set search_path=public as $$
 declare request_id uuid;
 begin
@@ -133,7 +139,7 @@ begin
 end $$;
 revoke all on function public.request_zone_leader_role(text) from public,anon;
 grant execute on function public.request_zone_leader_role(text) to authenticated;
-create function public.review_zone_leader_request(request_id uuid,decision text,review_note text default '')
+CREATE OR REPLACE FUNCTION public.review_zone_leader_request(request_id uuid,decision text,review_note text default '')
 returns void language plpgsql security definer set search_path=public as $$
 declare req public.member_zone_leader_requests;
 begin
@@ -145,29 +151,33 @@ begin
   if decision='approved' then
     insert into public.member_zone_leaders(user_id,zone,active,assigned_by,assigned_at)
       values(req.user_id,req.zone,true,auth.uid(),now()) on conflict(user_id,zone) do update set active=true,assigned_by=auth.uid(),assigned_at=now();
-    insert into public.member_zone_leader_events(actor_id,target_user,zone,action) values(auth.uid(),req.user_id,req.zone,'assigned');
+    insert into public.member_zone_leader_events(actor_id,target_user,zone,action) values(auth.uid(),req.user_id,req.zone,'assigned') ON CONFLICT DO NOTHING;
   else
-    insert into public.member_zone_leader_events(actor_id,target_user,zone,action) values(auth.uid(),req.user_id,req.zone,'removed');
+    insert into public.member_zone_leader_events(actor_id,target_user,zone,action) values(auth.uid(),req.user_id,req.zone,'removed') ON CONFLICT DO NOTHING;
   end if;
 end $$;
 revoke all on function public.review_zone_leader_request(uuid,text,text) from public,anon;
 grant execute on function public.review_zone_leader_request(uuid,text,text) to authenticated;
 
 drop policy if exists "Authenticated members can read active dues rates" on public.member_dues_rate_cards;
+DROP POLICY IF EXISTS "Members see own zone rates and state dues staff see all" ON public.member_dues_rate_cards;
 create policy "Members see own zone rates and state dues staff see all"
   on public.member_dues_rate_cards for select to authenticated using(
     public.has_state_dues_access() or exists(select 1 from public.member_profiles p where p.user_id=auth.uid() and p.profile_status='active' and lower(p.zone)=lower(member_dues_rate_cards.zone))
     or exists(select 1 from public.member_zone_leaders z where z.user_id=auth.uid() and z.active and lower(z.zone)=lower(member_dues_rate_cards.zone))
   );
 drop policy if exists "Members read their own dues payments and admins read all" on public.member_dues_payments;
+DROP POLICY IF EXISTS "Members and authorized dues staff read payments" ON public.member_dues_payments;
 create policy "Members and authorized dues staff read payments"
   on public.member_dues_payments for select to authenticated using(
     user_id=auth.uid() or public.has_state_dues_access() or public.can_manage_dues_zone(zone)
   );
 drop policy if exists "Admins can read dues rate audit" on public.member_dues_rate_events;
+DROP POLICY IF EXISTS "State dues staff can read rate audit" ON public.member_dues_rate_events;
 create policy "State dues staff can read rate audit" on public.member_dues_rate_events for select to authenticated
   using(public.has_state_dues_access());
 drop policy if exists "Members and admins view payment proofs" on storage.objects;
+DROP POLICY IF EXISTS "Members and assigned dues staff view payment proofs" ON storage.objects;
 create policy "Members and assigned dues staff view payment proofs"
   on storage.objects for select to authenticated using(
     bucket_id='member-payment-proofs' and (
@@ -195,7 +205,7 @@ end $$;
 revoke all on function public.member_state_dues_overview() from public,anon;
 grant execute on function public.member_state_dues_overview() to authenticated;
 
-create function public.executive_pending_zone_leader_requests()
+CREATE OR REPLACE FUNCTION public.executive_pending_zone_leader_requests()
 returns jsonb language plpgsql stable security definer set search_path=public as $$
 declare result jsonb;
 begin
@@ -209,7 +219,7 @@ end $$;
 revoke all on function public.executive_pending_zone_leader_requests() from public,anon;
 grant execute on function public.executive_pending_zone_leader_requests() to authenticated;
 
-create function public.zone_leader_save_zonal_levy(rate_year smallint,rate_zone text,levy_name text,levy_kobo integer,levy_practice_types text[] default array['retail','wholesale','distribution'])
+CREATE OR REPLACE FUNCTION public.zone_leader_save_zonal_levy(rate_year smallint,rate_zone text,levy_name text,levy_kobo integer,levy_practice_types text[] default array['retail','wholesale','distribution'])
 returns uuid language plpgsql security definer set search_path=public as $$
 declare saved uuid;
 begin
@@ -222,7 +232,7 @@ begin
 end $$;
 revoke all on function public.zone_leader_save_zonal_levy(smallint,text,text,integer,text[]) from public,anon;
 grant execute on function public.zone_leader_save_zonal_levy(smallint,text,text,integer,text[]) to authenticated;
-create function public.zone_leader_remove_zonal_levy(levy_id uuid)
+CREATE OR REPLACE FUNCTION public.zone_leader_remove_zonal_levy(levy_id uuid)
 returns void language plpgsql security definer set search_path=public as $$
 declare l public.member_dues_levies;
 begin
@@ -243,7 +253,7 @@ begin
   insert into public.member_dues_rate_cards(membership_year,zone,national_amount_kobo,state_amount_kobo,zonal_amount_kobo,due_date,membership_expires_on,active)
   values(rate_year,trim(rate_zone),national_kobo,state_kobo,0,rate_due_date,expires_on,rate_active)
   on conflict(membership_year,zone) do update set national_amount_kobo=excluded.national_amount_kobo,state_amount_kobo=excluded.state_amount_kobo,due_date=excluded.due_date,membership_expires_on=excluded.membership_expires_on,active=excluded.active,updated_at=now() returning id into saved_id;
-  insert into public.member_dues_rate_events(actor_id,action,membership_year,zone,detail) values(auth.uid(),'rate_saved',rate_year,trim(rate_zone),jsonb_build_object('national_kobo',national_kobo,'state_kobo',state_kobo,'due_date',rate_due_date,'expires_on',expires_on,'active',rate_active));
+  insert into public.member_dues_rate_events(actor_id,action,membership_year,zone,detail) values(auth.uid(),'rate_saved',rate_year,trim(rate_zone),jsonb_build_object('national_kobo',national_kobo,'state_kobo',state_kobo,'due_date',rate_due_date,'expires_on',expires_on,'active',rate_active)) ON CONFLICT DO NOTHING;
   return saved_id;
 end $$;
 
@@ -284,8 +294,8 @@ begin
   if exists(select 1 from public.member_dues_payments where pharmacy_id=branch.id and membership_year=rate_year and status in ('pending','manual_pending','paid')) then raise exception 'A payment for this branch and year is already pending or paid'; end if;
   new_id:=gen_random_uuid();new_reference:='ACPND-'||rate_year||'-'||replace(new_id::text,'-','');
   insert into public.member_dues_payments(id,user_id,pharmacy_id,pharmacy_name,pharmacy_address,membership_year,zone,payer_email,national_amount_kobo,state_amount_kobo,zonal_amount_kobo,building_levy_amount_kobo,additional_levies_amount_kobo,levy_snapshot,penalty_amount_kobo,total_amount_kobo,due_date,membership_expires_on,payment_method,provider_reference)
-  values(new_id,auth.uid(),branch.id,branch.premise_name,branch.premise_address,rate_year,trim(branch.zone),current_email,r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,building_levy,extra_levies,snapshot,penalty,base_amount+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference);
-  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(new_id,auth.uid(),'payment_created',jsonb_build_object('method',payment_kind,'year',rate_year,'pharmacy_id',branch.id,'practice_type',branch.practice_type,'levies',snapshot,'amount_kobo',base_amount+penalty));
+  values(new_id,auth.uid(),branch.id,branch.premise_name,branch.premise_address,rate_year,trim(branch.zone),current_email,r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,building_levy,extra_levies,snapshot,penalty,base_amount+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference) ON CONFLICT DO NOTHING;
+  insert into public.member_dues_payment_events(payment_id,actor_id,action,detail) values(new_id,auth.uid(),'payment_created',jsonb_build_object('method',payment_kind,'year',rate_year,'pharmacy_id',branch.id,'practice_type',branch.practice_type,'levies',snapshot,'amount_kobo',base_amount+penalty)) ON CONFLICT DO NOTHING;
   return jsonb_build_object('payment_id',new_id,'reference',new_reference,'amount_kobo',base_amount+penalty,'email',current_email,'currency','NGN','due_date',r.due_date,'penalty_kobo',penalty);
 end $$;
 revoke all on function public.create_member_dues_payment(smallint,text,uuid) from public,anon;

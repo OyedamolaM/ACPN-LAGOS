@@ -11,7 +11,7 @@ do $$ declare f record; def text; fixed text; begin
   end loop;
 end $$;
 
-create table public.member_levy_payments (
+CREATE TABLE IF NOT EXISTS public.member_levy_payments (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id),
   pharmacy_id uuid not null references public.member_pharmacies(id),
@@ -26,14 +26,15 @@ create table public.member_levy_payments (
   paid_at timestamptz,
   created_at timestamptz not null default now()
 );
-create unique index member_levy_paid_once on public.member_levy_payments(pharmacy_id,levy_id,period) where status='paid';
+CREATE unique INDEX IF NOT EXISTS member_levy_paid_once on public.member_levy_payments(pharmacy_id,levy_id,period) where status='paid';
 alter table public.member_levy_payments enable row level security;
 revoke all on public.member_levy_payments from anon, authenticated;
 grant select on public.member_levy_payments to authenticated;
+DROP POLICY IF EXISTS "Payer and zone dues staff see levy payments" ON public.member_levy_payments;
 create policy "Payer and zone dues staff see levy payments" on public.member_levy_payments for select to authenticated
   using (user_id=auth.uid() or public.can_manage_dues_zone(zone));
 
-create function public.create_levy_payment(target_pharmacy uuid, target_levy uuid, month date)
+CREATE OR REPLACE FUNCTION public.create_levy_payment(target_pharmacy uuid, target_levy uuid, month date)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare branch member_pharmacies; levy member_dues_levies; mail text; new_id uuid := gen_random_uuid(); ref text;
   first_day date := date_trunc('month',month)::date;
@@ -50,11 +51,11 @@ begin
   if mail is null then raise exception 'Confirm your account email before paying dues'; end if;
   ref := 'ACPNL-'||replace(new_id::text,'-','');
   insert into member_levy_payments(id,user_id,pharmacy_id,levy_id,period,zone,name,amount_kobo,provider_reference)
-  values(new_id,auth.uid(),branch.id,levy.id,first_day,levy.zone,levy.name,levy.amount_kobo,ref);
+  values(new_id,auth.uid(),branch.id,levy.id,first_day,levy.zone,levy.name,levy.amount_kobo,ref) ON CONFLICT DO NOTHING;
   return jsonb_build_object('reference',ref,'amount_kobo',levy.amount_kobo,'email',mail,'zone',levy.zone,'payment_id',new_id);
 end $$;
 
-create function public.confirm_levy_payment(provider_ref text, provider_txn text, verified_amount bigint, verified_currency text)
+CREATE OR REPLACE FUNCTION public.confirm_levy_payment(provider_ref text, provider_txn text, verified_amount bigint, verified_currency text)
 returns void language plpgsql security definer set search_path=public as $$
 declare item member_levy_payments;
 begin
@@ -68,7 +69,7 @@ begin
   where m.id=item.id;
 end $$;
 
-create function public.set_levy_frequency(target uuid, value text)
+CREATE OR REPLACE FUNCTION public.set_levy_frequency(target uuid, value text)
 returns void language plpgsql security definer set search_path=public as $$
 begin
   update member_dues_levies set frequency=value, updated_at=now() where id=target and scope='zonal' and can_manage_dues_zone(zone);

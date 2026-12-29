@@ -1,6 +1,6 @@
 -- Newly created Auth accounts must choose a new password after their first
 -- successful sign-in. Existing accounts are left alone.
-create table public.account_security_requirements (
+CREATE TABLE IF NOT EXISTS public.account_security_requirements (
   user_id uuid primary key references auth.users(id) on delete cascade,
   must_change_password boolean not null default true,
   created_at timestamptz not null default now(),
@@ -17,6 +17,7 @@ begin
   return new;
 end $$;
 
+DROP TRIGGER IF EXISTS auth_user_requires_first_login_password_change ON auth.users;
 create trigger auth_user_requires_first_login_password_change
   after insert on auth.users for each row execute function public.track_new_account_password_change();
 

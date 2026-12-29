@@ -3,28 +3,29 @@
 -- Applicants may register a branch before membership approval so they can pay dues.
 drop policy if exists "Active members register a pharmacy" on public.member_pharmacies;
 drop policy if exists "Members and applicants register their pharmacy" on public.member_pharmacies;
+DROP POLICY IF EXISTS "Members and applicants register their pharmacy" ON public.member_pharmacies;
 create policy "Members and applicants register their pharmacy"
   on public.member_pharmacies for insert to authenticated
   with check (owner_user_id=auth.uid() and exists(select 1 from public.member_profiles p
     where p.user_id=auth.uid() and p.profile_status in ('incomplete','pending_review','needs_changes','active')));
 
 alter table public.member_dues_payments
-  add column pharmacy_id uuid references public.member_pharmacies(id) on delete restrict,
-  add column pharmacy_name text,
-  add column pharmacy_address text;
+  ADD COLUMN IF NOT EXISTS pharmacy_id uuid references public.member_pharmacies(id) on delete restrict,
+  ADD COLUMN IF NOT EXISTS pharmacy_name text,
+  ADD COLUMN IF NOT EXISTS pharmacy_address text;
 
 drop index public.member_dues_payments_paid_year;
-create unique index member_dues_payments_paid_branch_year
+CREATE unique INDEX IF NOT EXISTS member_dues_payments_paid_branch_year
   on public.member_dues_payments(pharmacy_id, membership_year)
   where pharmacy_id is not null and status = 'paid';
-create unique index member_dues_payments_open_branch_year
+CREATE unique INDEX IF NOT EXISTS member_dues_payments_open_branch_year
   on public.member_dues_payments(pharmacy_id, membership_year)
   where pharmacy_id is not null and status in ('pending', 'manual_pending');
 
 -- Remove the old entry point so clients cannot create a new member-only charge.
 drop function public.create_member_dues_payment(smallint, text);
 
-create function public.create_member_dues_payment(rate_year smallint, payment_kind text, target_pharmacy uuid)
+CREATE OR REPLACE FUNCTION public.create_member_dues_payment(rate_year smallint, payment_kind text, target_pharmacy uuid)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare
   branch public.member_pharmacies;
@@ -58,16 +59,16 @@ begin
   end if;
   new_id := gen_random_uuid(); new_reference := 'ACPND-'||rate_year||'-'||replace(new_id::text,'-','');
   insert into public.member_dues_payments(id,user_id,pharmacy_id,pharmacy_name,pharmacy_address,membership_year,zone,payer_email,national_amount_kobo,state_amount_kobo,zonal_amount_kobo,penalty_amount_kobo,total_amount_kobo,due_date,membership_expires_on,payment_method,provider_reference)
-  values(new_id,auth.uid(),branch.id,branch.premise_name,branch.premise_address,rate_year,trim(branch.zone),current_email,r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,penalty,base_amount+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference);
+  values(new_id,auth.uid(),branch.id,branch.premise_name,branch.premise_address,rate_year,trim(branch.zone),current_email,r.national_amount_kobo,r.state_amount_kobo,r.zonal_amount_kobo,penalty,base_amount+penalty,r.due_date,r.membership_expires_on,payment_kind,new_reference) ON CONFLICT DO NOTHING;
   insert into public.member_dues_payment_events(payment_id,actor_id,action,detail)
-  values(new_id,auth.uid(),'payment_created',jsonb_build_object('method',payment_kind,'year',rate_year,'pharmacy_id',branch.id,'zone',trim(branch.zone),'amount_kobo',base_amount+penalty));
+  values(new_id,auth.uid(),'payment_created',jsonb_build_object('method',payment_kind,'year',rate_year,'pharmacy_id',branch.id,'zone',trim(branch.zone),'amount_kobo',base_amount+penalty)) ON CONFLICT DO NOTHING;
   return jsonb_build_object('payment_id',new_id,'reference',new_reference,'amount_kobo',base_amount+penalty,'email',current_email,'currency','NGN','due_date',r.due_date,'penalty_kobo',penalty);
 end $$;
 revoke all on function public.create_member_dues_payment(smallint,text,uuid) from public,anon;
 grant execute on function public.create_member_dues_payment(smallint,text,uuid) to authenticated;
 
 -- A human must match legacy records to a branch; do not guess from profile data.
-create function public.admin_assign_legacy_dues_branch(payment uuid, target_pharmacy uuid)
+CREATE OR REPLACE FUNCTION public.admin_assign_legacy_dues_branch(payment uuid, target_pharmacy uuid)
 returns void language plpgsql security definer set search_path=public as $$
 declare p public.member_dues_payments; branch public.member_pharmacies;
 begin
@@ -84,7 +85,7 @@ begin
   update public.member_dues_payments set pharmacy_id=branch.id,pharmacy_name=branch.premise_name,
     pharmacy_address=branch.premise_address,updated_at=now() where id=p.id;
   insert into public.member_dues_payment_events(payment_id,actor_id,action,detail)
-  values(p.id,auth.uid(),'legacy_branch_assigned',jsonb_build_object('pharmacy_id',branch.id));
+  values(p.id,auth.uid(),'legacy_branch_assigned',jsonb_build_object('pharmacy_id',branch.id)) ON CONFLICT DO NOTHING;
 end $$;
 revoke all on function public.admin_assign_legacy_dues_branch(uuid,uuid) from public,anon;
 grant execute on function public.admin_assign_legacy_dues_branch(uuid,uuid) to authenticated;
